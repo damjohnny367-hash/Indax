@@ -1,0 +1,56 @@
+<!doctype html>
+<html lang="hi">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Kaam Saathi | काम का सही साथी</title>
+<meta name="description" content="Katni mein bharosemand local kaarigar aur service providers se judein.">
+<style>
+:root{font-family:system-ui,-apple-system,Segoe UI,sans-serif;color:#172033;background:#f4f7fb}*{box-sizing:border-box}body{margin:0}header{background:linear-gradient(120deg,#102b50,#146b83);color:white;padding:34px 18px;text-align:center}header h1{font-size:clamp(30px,5vw,48px);margin:0 0 8px}header p{margin:0;color:#dbeafe}.wrap{max-width:980px;margin:24px auto;padding:0 14px}.notice{background:#e8f5ff;border:1px solid #b7dcf5;padding:13px 16px;border-radius:12px;margin-bottom:18px}.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:18px}.card{background:white;border-radius:16px;padding:22px;box-shadow:0 5px 22px #13294b12}.card h2{margin-top:0;color:#12365b}label{display:block;font-weight:600;margin:12px 0 5px}input,select,textarea{width:100%;padding:12px;border:1px solid #cbd5e1;border-radius:9px;font:inherit}textarea{min-height:90px}button{background:#0d6380;color:white;border:0;padding:13px 18px;border-radius:9px;font-weight:700;font:inherit;cursor:pointer;width:100%;margin-top:16px}button:disabled{opacity:.6}.status{margin-top:12px;font-size:14px;white-space:pre-wrap}.muted{color:#64748b;font-size:13px}footer{text-align:center;padding:28px;color:#64748b}
+</style>
+</head>
+<body>
+<header><h1>काम साथी</h1><p>आपके शहर का भरोसेमंद काम और कारीगर नेटवर्क</p><p>शुरुआत: कटनी, मध्य प्रदेश</p></header>
+<main class="wrap">
+<div class="notice"><b>ग्राहकों और कारीगरों के लिए:</b> अभी कोई प्लेटफॉर्म कमीशन नहीं। कारीगर अपनी फीस स्वयं तय करेंगे।</div>
+<div class="grid">
+<section class="card"><h2>मुझे काम करवाना है</h2><form id="booking">
+<label>आपका नाम *</label><input name="customer_name" required maxlength="100">
+<label>मोबाइल नंबर *</label><input name="phone" required inputmode="tel" pattern="[0-9+ -]{10,15}">
+<label>कौन-सी सेवा चाहिए? *</label><select name="service" required><option value="">सेवा चुनें</option><option>इलेक्ट्रिशियन</option><option>प्लंबर</option><option>बढ़ई</option><option>पेंटर</option><option>मोबाइल रिपेयर</option><option>AC / कूलर रिपेयर</option><option>मिस्त्री / निर्माण</option><option>सफाई</option><option>अन्य</option></select>
+<label>इलाका / पता *</label><input name="area" required>
+<label>काम कब चाहिए?</label><input name="preferred_time" placeholder="जैसे आज शाम">
+<label>काम का विवरण</label><textarea name="details" placeholder="काम की जानकारी लिखें"></textarea>
+<button type="submit">काम की रिक्वेस्ट भेजें</button><div class="status" id="bookingStatus" role="status"></div>
+</form></section>
+<section class="card"><h2>मैं कारीगर / सर्विस प्रोवाइडर हूँ</h2><form id="worker">
+<label>पूरा नाम *</label><input name="name" required maxlength="100">
+<label>मोबाइल नंबर *</label><input name="phone" required inputmode="tel" pattern="[0-9+ -]{10,15}">
+<label>आपका काम / हुनर *</label><input name="skill" required placeholder="जैसे इलेक्ट्रिशियन">
+<label>अनुभव</label><input name="experience" placeholder="जैसे 3 साल">
+<label>काम का क्षेत्र *</label><input name="service_area" required placeholder="कटनी / आसपास">
+<label>आपकी फीस (₹) *</label><input name="rate" type="number" min="0" required>
+<button type="submit">कारीगर के रूप में रजिस्टर करें</button><div class="status" id="workerStatus" role="status"></div>
+<p class="muted">रजिस्ट्रेशन के बाद Admin द्वारा जाँच की जाएगी।</p>
+</form></section>
+</div>
+</main><footer>Kaam Saathi · स्थानीय काम, स्थानीय कारीगर</footer>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script>
+const SUPABASE_URL="https://runglrocnnyonvipeiji.supabase.co";
+const SUPABASE_KEY="sb_publishable_K-z6iKauBtqaOjkUzqhwow_PIdYvUr4";
+const db=window.supabase.createClient(SUPABASE_URL,SUPABASE_KEY);
+function values(form){return Object.fromEntries(new FormData(form).entries())}
+async function submitForm(form,table,statusId,makePayload){
+ const status=document.getElementById(statusId),btn=form.querySelector("button");
+ btn.disabled=true;status.textContent="भेजा जा रहा है…";
+ try{
+  const payload=makePayload(values(form));
+  const {error}=await db.from(table).insert(payload);
+  if(error)throw error;
+  status.textContent="सफलतापूर्वक जमा हो गया। धन्यवाद!";form.reset();
+ }catch(e){status.textContent="जमा नहीं हो पाया: "+(e.message||"कृपया बाद में प्रयास करें");}
+ finally{btn.disabled=false;}
+}
+document.getElementById("booking").addEventListener("submit",e=>{e.preventDefault();submitForm(e.target,"bookings","bookingStatus",v=>v)});
+document.getElementById("worker").addEventListener("submit",e=>{e.preventDefault();submitForm(e.target,"workers","workerStatus",v=>({...v,experience:v.experience||null,rate:Number(v.rate),status:"Pending",availability:"Unavailable",skills:[v.skill]}))});
+</script></body></html>
