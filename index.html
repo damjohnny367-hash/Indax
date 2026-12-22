@@ -52,5 +52,5 @@ async function submitForm(form,table,statusId,makePayload){
  finally{btn.disabled=false;}
 }
 document.getElementById("booking").addEventListener("submit",e=>{e.preventDefault();submitForm(e.target,"bookings","bookingStatus",v=>v)});
-document.getElementById("worker").addEventListener("submit",e=>{e.preventDefault();submitForm(e.target,"workers","workerStatus",v=>({...v,experience:v.experience||null,rate:Number(v.rate),status:"Pending",availability:"Unavailable",skills:[v.skill]}))});
+document.getElementById("worker").addEventListener("submit",e=>{e.preventDefault();submitForm(e.target,"workers","workerStatus",v=>({...v,experience:v.experience||null,rate:Number(v.rate),skills:[v.skill]}))});
 </script></body></html>
