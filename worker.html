@@ -1,0 +1,75 @@
+<!doctype html>
+<html lang="hi">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Kaam Saathi — Worker Login</title>
+<style>
+*{box-sizing:border-box}body{margin:0;font-family:system-ui,sans-serif;background:#f3f6fa;color:#172033}.wrap{max-width:900px;margin:28px auto;padding:0 14px}.card{background:#fff;padding:22px;border-radius:14px;box-shadow:0 4px 20px #0000000c;margin:16px 0}input{width:100%;max-width:380px;padding:12px;border:1px solid #cbd5e1;border-radius:8px;margin:8px 0;font:inherit}button{padding:11px 16px;border:0;border-radius:8px;background:#145c78;color:#fff;cursor:pointer;margin:6px 4px 6px 0;font:inherit}button:disabled{opacity:.6}.secondary{background:#475569}.muted{color:#64748b}.status{white-space:pre-wrap;margin-top:10px}.row{overflow:auto}table{width:100%;border-collapse:collapse;min-width:650px}td,th{text-align:left;padding:10px;border-bottom:1px solid #e2e8f0;vertical-align:top}
+</style>
+</head>
+<body><main class="wrap">
+<h1>Kaam Saathi — कारीगर लॉगिन</h1>
+<p class="muted">अपने रजिस्टर्ड मोबाइल नंबर से OTP लेकर केवल अपने Assign किए गए काम देखें।</p>
+<section class="card" id="loginCard">
+<h2>मोबाइल OTP लॉगिन</h2>
+<form id="phoneForm">
+<label>रजिस्टर्ड मोबाइल नंबर (+91 सहित)</label><br>
+<input id="phone" type="tel" placeholder="+919876543210" pattern="\+[0-9]{10,15}" required>
+<br><button type="submit">OTP भेजें</button>
+</form>
+<form id="otpForm" hidden>
+<label>SMS में आया OTP डालें</label><br>
+<input id="otp" inputmode="numeric" autocomplete="one-time-code" minlength="6" maxlength="8" required>
+<br><button type="submit">OTP Verify करके Login करें</button>
+</form>
+<div id="loginStatus" class="status" role="status"></div>
+</section>
+<section class="card" id="dashboard" hidden>
+<b id="workerName"></b> <button class="secondary" id="logout">Logout</button>
+<p id="workerInfo" class="muted"></p>
+<h2>मुझे सौंपे गए काम</h2>
+<div class="row"><table><thead><tr><th>ग्राहक</th><th>सेवा / विवरण</th><th>इलाका</th><th>समय</th><th>स्थिति</th></tr></thead><tbody id="jobs"></tbody></table></div>
+<div id="dashStatus" class="status"></div>
+</section>
+</main>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script>
+const db=window.supabase.createClient("https://runglrocnnyonvipeiji.supabase.co","sb_publishable_K-z6iKauBtqaOjkUzqhwow_PIdYvUr4");
+const $=id=>document.getElementById(id);
+const safe=v=>String(v??"—").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+let loginPhone="";
+async function loadDashboard(){
+ $("dashStatus").textContent="आपका प्रोफाइल और काम लोड हो रहा है…";
+ const {data:{user},error:userError}=await db.auth.getUser();
+ if(userError)throw userError;
+ if(!user||!user.phone)throw new Error("लॉगिन मोबाइल नंबर नहीं मिला। दोबारा OTP लॉगिन करें।");
+ const {data:workers,error:workerError}=await db.from("workers").select("id,name,phone,skill,service_area,rate,status,availability");
+ if(workerError)throw workerError;
+ if(!workers||workers.length===0)throw new Error("इस मोबाइल नंबर से कारीगर रजिस्ट्रेशन नहीं मिला। उसी नंबर से लॉगिन करें जिससे रजिस्ट्रेशन किया था।");
+ if(workers.length>1)throw new Error("इस मोबाइल नंबर पर एक से अधिक कारीगर प्रोफाइल हैं। Admin से संपर्क करें।");
+ const worker=workers[0];
+ if(worker.status!=="Approved")throw new Error("आपका कारीगर अकाउंट अभी Admin द्वारा Approve नहीं हुआ है।");
+ const {data:jobs,error:jobsError}=await db.from("bookings").select("id,created_at,customer_name,phone,service,area,preferred_time,details,status").eq("assigned_worker_id",worker.id).order("created_at",{ascending:false}).limit(100);
+ if(jobsError)throw jobsError;
+ $("workerName").textContent="नमस्ते, "+worker.name;
+ $("workerInfo").textContent="हुनर: "+(worker.skill||"—")+" · क्षेत्र: "+(worker.service_area||"—")+" · आपकी फीस: ₹"+(worker.rate??"—")+" · उपलब्धता: "+(worker.availability||"—");
+ $("jobs").innerHTML=(jobs||[]).map(j=>"<tr><td>"+safe(j.customer_name)+"<br>मोबाइल: "+safe(j.phone)+"</td><td>"+safe(j.service)+"<br>"+safe(j.details)+"</td><td>"+safe(j.area)+"</td><td>"+safe(j.preferred_time)+"</td><td>"+safe(j.status||"Pending")+"</td></tr>").join("")||"<tr><td colspan='5'>अभी आपको कोई काम Assign नहीं हुआ है।</td></tr>";
+ $("loginCard").hidden=true;$("dashboard").hidden=false;
+ $("dashStatus").textContent="डेटा अपडेट हो गया। यहाँ केवल आपको सौंपे गए काम दिखते हैं।";
+}
+$("phoneForm").addEventListener("submit",async e=>{
+ e.preventDefault();loginPhone=$("phone").value.trim();$("loginStatus").textContent="OTP भेजा जा रहा है…";
+ const btn=e.target.querySelector("button");btn.disabled=true;
+ try{const {error}=await db.auth.signInWithOtp({phone:loginPhone,options:{channel:"sms"}});if(error)throw error;$("otpForm").hidden=false;$("loginStatus").textContent="OTP भेज दिया गया है। SMS जाँचें।";}
+ catch(err){$("loginStatus").textContent="OTP नहीं भेजा जा सका: "+err.message;}
+ finally{btn.disabled=false;}
+});
+$("otpForm").addEventListener("submit",async e=>{
+ e.preventDefault();const btn=e.target.querySelector("button");btn.disabled=true;$("loginStatus").textContent="OTP verify हो रहा है…";
+ try{const {error}=await db.auth.verifyOtp({phone:loginPhone,token:$("otp").value.trim(),type:"sms"});if(error)throw error;await loadDashboard();}
+ catch(err){$("loginStatus").textContent="Login नहीं हुआ: "+err.message;}
+ finally{btn.disabled=false;}
+});
+$("logout").onclick=async()=>{await db.auth.signOut();location.reload()};
+(async()=>{const {data:{session}}=await db.auth.getSession();if(session){try{await loadDashboard()}catch(e){$("loginStatus").textContent=e.message;$("loginCard").hidden=false;$("dashboard").hidden=true}}})();
+</script></body></html>
