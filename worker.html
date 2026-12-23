@@ -40,8 +40,8 @@ async function loadDashboard(){
  $("dashStatus").textContent="आपका प्रोफाइल और काम लोड हो रहा है…";
  const {data:{user},error:userError}=await db.auth.getUser();
  if(userError)throw userError;
- if(!user||!user.phone)throw new Error("लॉगिन मोबाइल नंबर नहीं मिला। दोबारा OTP लॉगिन करें।");
- const {data:workers,error:workerError}=await db.from("workers").select("id,name,phone,skill,service_area,rate,status,availability");
+ if(!user)throw new Error("लॉगिन नहीं मिला। दोबारा लॉगिन करें।");
+ const {data:workers,error:workerError}=await db.from("workers").select("id,name,phone,skill,service_area,rate,status,availability").eq("auth_user_id",user.id);
  if(workerError)throw workerError;
  if(!workers||workers.length===0)throw new Error("इस मोबाइल नंबर से कारीगर रजिस्ट्रेशन नहीं मिला। उसी नंबर से लॉगिन करें जिससे रजिस्ट्रेशन किया था।");
  if(workers.length>1)throw new Error("इस मोबाइल नंबर पर एक से अधिक कारीगर प्रोफाइल हैं। Admin से संपर्क करें।");
@@ -61,7 +61,8 @@ async function loadDashboard(){
 $("phoneForm").addEventListener("submit",async e=>{
  e.preventDefault();const phone=$("phone").value.trim(),password=$("password").value;
  const btn=e.target.querySelector('button[type="submit"]');btn.disabled=true;$("loginStatus").textContent="लॉगिन हो रहा है…";
- try{const {error}=await db.auth.signInWithPassword({phone,password});if(error)throw error;await loadDashboard();}
+ try{const email=phone.replace(/[^0-9]/g,"").slice(-10)+"@worker.kaamsaathi.in";
+ const {error}=await db.auth.signInWithPassword({email,password});if(error)throw error;await loadDashboard();}
  catch(err){$("loginStatus").textContent="लॉगिन नहीं हुआ: "+err.message;}
  finally{btn.disabled=false;}
 });
