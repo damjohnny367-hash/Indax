@@ -1,7 +1,7 @@
 <!doctype html>
 <html lang="hi"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Kaam Saathi Admin</title>
 <style>
-body{font-family:system-ui,sans-serif;background:#f3f6fa;color:#172033;margin:0}.wrap{max-width:1100px;margin:28px auto;padding:0 14px}.card{background:white;padding:20px;border-radius:14px;box-shadow:0 4px 20px #0000000c;margin:16px 0}input{padding:11px;border:1px solid #cbd5e1;border-radius:8px;margin:5px;width:min(100%,320px)}button{padding:10px 14px;border:0;border-radius:8px;background:#145c78;color:white;cursor:pointer;margin:4px}button.secondary{background:#475569}.row{overflow:auto}table{width:100%;border-collapse:collapse;min-width:720px}td,th{text-align:left;padding:10px;border-bottom:1px solid #e2e8f0;vertical-align:top}.muted{color:#64748b}.status{white-space:pre-wrap}
+body{font-family:system-ui,sans-serif;background:#f3f6fa;color:#172033;margin:0}.wrap{max-width:1100px;margin:28px auto;padding:0 14px}.card{background:white;padding:20px;border-radius:14px;box-shadow:0 4px 20px #0000000c;margin:16px 0}input{padding:11px;border:1px solid #cbd5e1;border-radius:8px;margin:5px;width:min(100%,320px)}button{padding:10px 14px;border:0;border-radius:8px;background:#145c78;color:white;cursor:pointer;margin:4px}button.secondary{background:#475569}select{padding:9px;border:1px solid #cbd5e1;border-radius:8px;max-width:220px}.row{overflow:auto}table{width:100%;border-collapse:collapse;min-width:720px}td,th{text-align:left;padding:10px;border-bottom:1px solid #e2e8f0;vertical-align:top}.muted{color:#64748b}.status{white-space:pre-wrap}
 </style></head><body><main class="wrap"><h1>Kaam Saathi — Admin Panel</h1><p class="muted">केवल अधिकृत Admin के लिए।</p>
 <section class="card" id="loginBox"><h2>Admin Login</h2><form id="login"><input name="email" type="email" placeholder="Admin email" required><input name="password" type="password" placeholder="Password" required><button>Login</button></form><div id="loginStatus" class="status"></div></section>
 <section id="dashboard" hidden><div class="card"><b id="who"></b> <button class="secondary" id="logout">Logout</button> <button id="refresh">Refresh Data</button><div id="dashStatus" class="status"></div></div>
@@ -15,13 +15,31 @@ async function refresh(){
  $("dashStatus").textContent="डेटा लोड हो रहा है…";
  try{
   if(!await isAdmin())throw new Error("इस खाते को Admin अनुमति नहीं है। admin_users में user_id की जाँच करें।");
-  const [b,w]=await Promise.all([db.from("bookings").select("*").order("created_at",{ascending:false}).limit(100),db.from("workers").select("*").order("created_at",{ascending:false}).limit(100)]);
+  const [b,w]=await Promise.all([
+   db.from("bookings").select("*").order("created_at",{ascending:false}).limit(100),
+   db.from("workers").select("id,name,phone,skill,service_area,rate,status,availability").order("created_at",{ascending:false}).limit(200)
+  ]);
   if(b.error)throw b.error;if(w.error)throw w.error;
-  $("bookings").innerHTML=(b.data||[]).map(x=>{const s=safe(x.status||"Pending");return "<tr><td>"+safe(x.customer_name)+"<br>"+safe(x.phone)+"</td><td>"+safe(x.service)+"</td><td>"+safe(x.area)+"</td><td>"+safe(x.preferred_time)+"<br>"+safe(x.details)+"</td><td>"+s+"</td><td><button onclick=\"updateRow('bookings','"+safe(x.id)+"','status','Accepted')\">Accept</button><button onclick=\"updateRow('bookings','"+safe(x.id)+"','status','Completed')\">Complete</button><button class=\"secondary\" onclick=\"updateRow('bookings','"+safe(x.id)+"','status','Rejected')\">Reject</button></td></tr>"}).join("")||"<tr><td colspan='6'>अभी कोई रिक्वेस्ट नहीं।</td></tr>";
-  $("workers").innerHTML=(w.data||[]).map(x=>"<tr><td>"+safe(x.name)+"<br>"+safe(x.phone)+"</td><td>"+safe(x.skill)+"</td><td>"+safe(x.experience)+"</td><td>"+safe(x.service_area)+"</td><td>₹"+safe(x.rate)+"</td><td>"+safe(x.status)+" / "+safe(x.availability)+"</td><td><button onclick=\"updateRow('workers','"+safe(x.id)+"','status','Approved')\">Approve</button><button class=\"secondary\" onclick=\"updateRow('workers','"+safe(x.id)+"','status','Rejected')\">Reject</button><button onclick=\"updateRow('workers','"+safe(x.id)+"','availability','Available')\">Available</button></td></tr>").join("")||"<tr><td colspan='7'>अभी कोई कारीगर नहीं।</td></tr>";
-  $("dashStatus").textContent="डेटा अपडेट हो गया।";
+  const workers=w.data||[];
+  const eligible=workers.filter(x=>x.status==="Approved"&&x.availability==="Available");
+  const workerById=Object.fromEntries(workers.map(x=>[x.id,x]));
+  $("bookings").innerHTML=(b.data||[]).map(x=>{
+   const assigned=workerById[x.assigned_worker_id];
+   const options='<option value="">कारीगर चुनें</option>'+eligible.map(k=>'<option value="'+safe(k.id)+'" '+(x.assigned_worker_id===k.id?'selected':'')+'>'+safe(k.name)+' · '+safe(k.skill)+' · ₹'+safe(k.rate)+'</option>').join("");
+   return "<tr><td>"+safe(x.customer_name)+"<br>"+safe(x.phone)+"</td><td>"+safe(x.service)+"</td><td>"+safe(x.area)+"</td><td>"+safe(x.preferred_time)+"<br>"+safe(x.details)+"</td><td>"+safe(x.status||"Pending")+"<br><small>कारीगर: "+safe(assigned?assigned.name:"अभी तय नहीं")+"</small></td><td><button onclick=\"updateRow('bookings','"+safe(x.id)+"','status','Accepted')\">Accept</button><button onclick=\"updateRow('bookings','"+safe(x.id)+"','status','Completed')\">Complete</button><button class=\"secondary\" onclick=\"updateRow('bookings','"+safe(x.id)+"','status','Rejected')\">Reject</button><br><select id=\"assign-"+safe(x.id)+"\">"+options+"</select><button onclick=\"assignWorker('"+safe(x.id)+"')\">कारीगर सौंपें</button></td></tr>";
+  }).join("")||"<tr><td colspan='6'>अभी कोई रिक्वेस्ट नहीं।</td></tr>";
+  $("workers").innerHTML=workers.map(x=>"<tr><td>"+safe(x.name)+"<br>"+safe(x.phone)+"</td><td>"+safe(x.skill)+"</td><td>"+safe(x.experience)+"</td><td>"+safe(x.service_area)+"</td><td>₹"+safe(x.rate)+"</td><td>"+safe(x.status)+" / "+safe(x.availability)+"</td><td><button onclick=\"updateRow('workers','"+safe(x.id)+"','status','Approved')\">Approve</button><button class=\"secondary\" onclick=\"updateRow('workers','"+safe(x.id)+"','status','Rejected')\">Reject</button><button onclick=\"updateRow('workers','"+safe(x.id)+"','availability','Available')\">Available</button></td></tr>").join("")||"<tr><td colspan='7'>अभी कोई कारीगर नहीं।</td></tr>";
+  $("dashStatus").textContent="डेटा अपडेट हो गया। Approved और Available कारीगर ही assignment list में दिखेंगे।";
  }catch(e){$("dashStatus").textContent="त्रुटि: "+e.message}
 }
+window.assignWorker=async bookingId=>{
+ const chosen=$("assign-"+bookingId).value;
+ if(!chosen){alert("पहले कारीगर चुनें।");return}
+ if(!confirm("क्या चुने हुए कारीगर को यह काम सौंपना है?"))return;
+ const {error}=await db.from("bookings").update({assigned_worker_id:chosen,status:"Assigned"}).eq("id",bookingId);
+ if(error){alert("काम सौंपा नहीं जा सका: "+error.message);return}
+ refresh();
+};
 window.updateRow=async(table,id,column,value)=>{if(!confirm("क्या आप "+value+" करना चाहते हैं?"))return;const {error}=await db.from(table).update({[column]:value}).eq("id",id);if(error)alert(error.message);else refresh()};
 $("login").addEventListener("submit",async e=>{e.preventDefault();const f=new FormData(e.target);$("loginStatus").textContent="Login हो रहा है…";const {error}=await db.auth.signInWithPassword({email:f.get("email"),password:f.get("password")});if(error){$("loginStatus").textContent=error.message;return}try{if(!await isAdmin())throw new Error("Admin access नहीं मिला।");$("loginBox").hidden=true;$("dashboard").hidden=false;$("who").textContent="Signed in: "+(await db.auth.getUser()).data.user.email;refresh()}catch(err){$("loginStatus").textContent=err.message;await db.auth.signOut()}});
 $("logout").onclick=async()=>{await db.auth.signOut();location.reload()};$("refresh").onclick=refresh;
