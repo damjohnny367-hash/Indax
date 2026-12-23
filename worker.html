@@ -12,14 +12,13 @@
 <p class="muted">अपने रजिस्टर्ड मोबाइल नंबर और Password से लॉगिन करके केवल अपने Assign किए गए काम देखें।</p>
 <section class="card" id="loginCard">
 <h2>मोबाइल नंबर + Password लॉगिन</h2>
-<div style="background:#eff6ff;border:1px solid #bfdbfe;padding:12px;border-radius:10px;margin:12px 0">यह लॉगिन SMS OTP के बिना चलेगा। पहली बार मोबाइल नंबर से अकाउंट बनाएँ, फिर उसी नंबर और Password से लॉगिन करें।</div>
+<div style="background:#eff6ff;border:1px solid #bfdbfe;padding:12px;border-radius:10px;margin:12px 0">यह लॉगिन SMS OTP के बिना चलेगा। सुरक्षा के लिए Worker अकाउंट Admin बनाएगा; फिर Worker अपने मोबाइल नंबर और दिए गए Password से लॉगिन करेगा।</div>
 <form id="phoneForm">
 <label>मोबाइल नंबर (+91 सहित)</label><br>
 <input id="phone" type="tel" placeholder="+919876543210" pattern="\+[0-9]{10,15}" required>
 <label>Password (कम से कम 8 अक्षर)</label><br>
 <input id="password" type="password" minlength="8" autocomplete="current-password" required>
-<br><button type="button" id="signupBtn" class="secondary">पहली बार अकाउंट बनाएँ</button>
-<button type="submit">लॉगिन करें</button>
+<br><button type="submit">लॉगिन करें</button>
 </form>
 <div id="loginStatus" class="status" role="status"></div>
 </section>
@@ -59,25 +58,13 @@ async function loadDashboard(){
  $("loginCard").hidden=true;$("dashboard").hidden=false;
  $("dashStatus").textContent="डेटा अपडेट हो गया। यहाँ केवल आपको सौंपे गए काम दिखते हैं।";
 }
-async function handleLogin(createAccount){
- const phone=$("phone").value.trim(),password=$("password").value;
- const btn=createAccount?$("signupBtn"):$("phoneForm").querySelector('button[type="submit"]');
- btn.disabled=true;$("loginStatus").textContent=createAccount?"अकाउंट बनाया जा रहा है…":"लॉगिन हो रहा है…";
- try{
-  if(createAccount){
-   const {data,error}=await db.auth.signUp({phone,password});
-   if(error)throw error;
-   if(!data.session){$("loginStatus").textContent="अकाउंट बन गया है। Supabase में Confirm phone बंद होना चाहिए। अब लॉगिन करें।";return;}
-  }else{
-   const {error}=await db.auth.signInWithPassword({phone,password});
-   if(error)throw error;
-  }
-  await loadDashboard();
- }catch(err){$("loginStatus").textContent=(createAccount?"अकाउंट नहीं बना: ":"लॉगिन नहीं हुआ: ")+err.message;}
+$("phoneForm").addEventListener("submit",async e=>{
+ e.preventDefault();const phone=$("phone").value.trim(),password=$("password").value;
+ const btn=e.target.querySelector('button[type="submit"]');btn.disabled=true;$("loginStatus").textContent="लॉगिन हो रहा है…";
+ try{const {error}=await db.auth.signInWithPassword({phone,password});if(error)throw error;await loadDashboard();}
+ catch(err){$("loginStatus").textContent="लॉगिन नहीं हुआ: "+err.message;}
  finally{btn.disabled=false;}
-}
-$("phoneForm").addEventListener("submit",e=>{e.preventDefault();handleLogin(false)});
-$("signupBtn").addEventListener("click",()=>handleLogin(true));
+});
 window.updateJobStatus=async(bookingId,newStatus)=>{if(!confirm("क्या आप इस काम की स्थिति "+newStatus+" करना चाहते हैं?"))return;$("dashStatus").textContent="काम अपडेट हो रहा है…";const {error}=await db.rpc("worker_update_booking_status",{p_booking_id:bookingId,p_new_status:newStatus});if(error){$("dashStatus").textContent="अपडेट नहीं हुआ: "+error.message;return;}try{await loadDashboard()}catch(e){$("dashStatus").textContent=e.message}};
 $("logout").onclick=async()=>{await db.auth.signOut();location.reload()};
 (async()=>{const {data:{session}}=await db.auth.getSession();if(session){try{await loadDashboard()}catch(e){$("loginStatus").textContent=e.message;$("loginCard").hidden=false;$("dashboard").hidden=true}}})();
