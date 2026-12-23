@@ -83,6 +83,9 @@ document.getElementById("tracking").addEventListener("submit",async e=>{
    (booking.assigned_worker_name?"\\nकारीगर: "+booking.assigned_worker_name:"\\nकारीगर अभी Assign नहीं हुआ")+
    (booking.assigned_worker_skill?"\\nहुनर: "+booking.assigned_worker_skill:"")+
    (booking.assigned_worker_rate?"\\nफीस: ₹"+booking.assigned_worker_rate:"");
+  const {data:updates,error:updatesError}=await db.rpc("get_customer_booking_notifications",{p_tracking_id:trackingId});
+  if(updatesError)throw updatesError;
+  status.textContent+="\\n\\nबुकिंग अपडेट:\\n"+((updates||[]).map(n=>"• "+n.notification_message).join("\\n")||"अभी कोई अपडेट नहीं।");
  }catch(err){status.textContent="स्टेटस नहीं मिल पाया: "+(err.message||"कृपया बाद में प्रयास करें");}
  finally{btn.disabled=false;}
 });
