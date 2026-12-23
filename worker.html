@@ -11,7 +11,7 @@
 <h1>Kaam Saathi — कारीगर लॉगिन</h1>
 <p class="muted">अपने रजिस्टर्ड मोबाइल नंबर से OTP लेकर केवल अपने Assign किए गए काम देखें।</p>
 <section class="card" id="loginCard">
-<h2>मोबाइल OTP लॉगिन</h2>
+<h2>मोबाइल OTP लॉगिन</h2>\n<div style="background:#fff7e6;border:1px solid #f2d18a;padding:12px;border-radius:10px;margin:12px 0">ध्यान दें: इस प्रोजेक्ट में Supabase Phone Provider अभी Disabled है। OTP लॉगिन तभी चलेगा जब Phone Provider Enable करके SMS Provider (जैसे Twilio) की credentials configure होंगी। अभी इस पेज का कोड तैयार है; SMS भेजने का परीक्षण Provider चालू होने के बाद होगा।</div>
 <form id="phoneForm">
 <label>रजिस्टर्ड मोबाइल नंबर (+91 सहित)</label><br>
 <input id="phone" type="tel" placeholder="+919876543210" pattern="\+[0-9]{10,15}" required>
