@@ -107,3 +107,48 @@ SELECT routine_name
 FROM information_schema.routines
 WHERE routine_schema = 'public'
   AND routine_name IN ('get_customer_booking_notifications', 'get_worker_booking_notifications');
+
+
+-- Admin-only notification history. The function checks the signed-in user's admin_users row.
+CREATE OR REPLACE FUNCTION public.get_admin_booking_notifications()
+RETURNS TABLE (
+  notification_id bigint,
+  booking_id uuid,
+  customer_name text,
+  customer_phone text,
+  service text,
+  service_area text,
+  event_type text,
+  notification_message text,
+  notification_created_at timestamptz
+)
+LANGUAGE plpgsql
+STABLE
+SECURITY DEFINER
+SET search_path = public
+AS $$
+BEGIN
+  IF auth.uid() IS NULL OR NOT EXISTS (
+    SELECT 1 FROM public.admin_users a WHERE a.user_id = auth.uid()
+  ) THEN
+    RAISE EXCEPTION 'Admin access required';
+  END IF;
+
+  RETURN QUERY
+  SELECT n.id, b.id, b.customer_name::text, b.phone::text,
+         b.service::text, b.area::text, n.event_type,
+         n.message, n.created_at
+  FROM public.booking_notifications n
+  JOIN public.bookings b ON b.id = n.booking_id
+  ORDER BY n.created_at DESC
+  LIMIT 100;
+END;
+$$;
+
+REVOKE ALL ON FUNCTION public.get_admin_booking_notifications() FROM PUBLIC, anon;
+GRANT EXECUTE ON FUNCTION public.get_admin_booking_notifications() TO authenticated;
+
+SELECT routine_name
+FROM information_schema.routines
+WHERE routine_schema = 'public'
+  AND routine_name = 'get_admin_booking_notifications';
