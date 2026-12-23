@@ -5,7 +5,7 @@ body{font-family:system-ui,sans-serif;background:#f3f6fa;color:#172033;margin:0}
 </style></head><body><main class="wrap"><h1>Kaam Saathi — Admin Panel</h1><p class="muted">केवल अधिकृत Admin के लिए।</p>
 <section class="card" id="loginBox"><h2>Admin Login</h2><form id="login"><input name="email" type="email" placeholder="Admin email" required><input name="password" type="password" placeholder="Password" required><button>Login</button></form><div id="loginStatus" class="status"></div></section>
 <section id="dashboard" hidden><div class="card"><b id="who"></b> <button class="secondary" id="logout">Logout</button> <button id="refresh">Refresh Data</button><div id="dashStatus" class="status"></div><div class="stats"><div class="stat">कुल बुकिंग<strong id="totalBookings">0</strong></div><div class="stat">Pending<strong id="pendingBookings">0</strong></div><div class="stat">Active<strong id="activeBookings">0</strong></div><div class="stat">Completed<strong id="completedBookings">0</strong></div><div class="stat">कुल कारीगर<strong id="totalWorkers">0</strong></div><div class="stat">Approval बाकी<strong id="pendingWorkers">0</strong></div></div></div>
-<section class="card"><h2>काम की रिक्वेस्ट</h2><div class="filters" style="display:flex;gap:8px;flex-wrap:wrap;margin:12px 0"><input id="bookingSearch" type="search" placeholder="नाम, फोन, सेवा, इलाका या Tracking ID खोजें" style="flex:1;min-width:220px"><select id="bookingStatusFilter"><option value="">सभी स्थिति</option><option>Pending</option><option>Accepted</option><option>Assigned</option><option>In Progress</option><option>Completed</option><option>Rejected</option></select></div><div class="row"><table><thead><tr><th>नाम / फोन</th><th>सेवा</th><th>इलाका</th><th>समय / विवरण / Tracking ID</th><th>स्थिति</th><th>कार्रवाई</th></tr></thead><tbody id="bookings"></tbody></table></div></section>
+<section class="card"><h2>काम की रिक्वेस्ट</h2><div class="filters" style="display:flex;gap:8px;flex-wrap:wrap;margin:12px 0"><input id="bookingSearch" type="search" placeholder="नाम, फोन, सेवा, इलाका या Tracking ID खोजें" style="flex:1;min-width:220px"><input id="bookingDateFilter" type="date" style="width:auto"><select id="bookingStatusFilter"><option value="">सभी स्थिति</option><option>Pending</option><option>Accepted</option><option>Assigned</option><option>In Progress</option><option>Completed</option><option>Rejected</option></select></div><div class="row"><table><thead><tr><th>नाम / फोन</th><th>सेवा</th><th>इलाका</th><th>समय / विवरण / Tracking ID</th><th>स्थिति</th><th>कार्रवाई</th></tr></thead><tbody id="bookings"></tbody></table></div></section>
 <section class="card"><h2>कारीगर रजिस्ट्रेशन</h2><div style="display:flex;gap:8px;flex-wrap:wrap;margin:12px 0"><input id="workerSearch" type="search" placeholder="नाम, फोन, हुनर या इलाका खोजें" style="flex:1;min-width:220px"><select id="workerStatusFilter"><option value="">सभी Approval स्थिति</option><option>Pending</option><option>Approved</option><option>Rejected</option></select><select id="workerAvailabilityFilter"><option value="">सभी Availability</option><option>Available</option><option>Unavailable</option></select></div><div class="row"><table><thead><tr><th>नाम / फोन</th><th>हुनर</th><th>अनुभव</th><th>इलाका</th><th>फीस</th><th>स्थिति</th><th>कार्रवाई</th></tr></thead><tbody id="workers"></tbody></table></div></section></section>
 </main><script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script><script>
 const db=window.supabase.createClient("https://runglrocnnyonvipeiji.supabase.co","sb_publishable_K-z6iKauBtqaOjkUzqhwow_PIdYvUr4");
@@ -38,6 +38,15 @@ async function refresh(){
   $("dashStatus").textContent="डेटा अपडेट हो गया। Approved और Available कारीगर ही assignment list में दिखेंगे।";
  }catch(e){$("dashStatus").textContent="त्रुटि: "+e.message}
 }
+async function loadAdminNotifications(){
+ const box=$("adminNotifications");
+ box.textContent="Notifications लोड हो रहे हैं…";
+ const {data,error}=await db.rpc("get_admin_booking_notifications");
+ if(error){box.textContent="Admin notifications चालू करने के लिए Supabase में booking_notifications.sql का नया अपडेटेड SQL चलाएँ। विवरण: "+error.message;return}
+ if(!data||!data.length){box.textContent="अभी कोई notification history नहीं है।";return}
+ box.innerHTML=data.map(n=>"<div style='padding:10px 0;border-bottom:1px solid #e2e8f0'><b>"+safe(n.notification_message)+"</b><br>"+safe(n.customer_name)+" · "+safe(n.customer_phone)+"<br><small>"+safe(n.service)+" · "+safe(n.service_area)+" · "+safe(n.event_type)+" · "+safe(new Date(n.notification_created_at).toLocaleString("en-IN"))+"</small></div>").join("");
+}
+
 function renderWorkers(){
  const term=($("workerSearch").value||"").trim().toLowerCase();
  const status=$("workerStatusFilter").value;
@@ -61,7 +70,7 @@ function renderBookings(){
  const filtered=bookingRows.filter(x=>{
   const matchesStatus=!status||(x.status||"Pending")===status;
   const searchable=[x.customer_name,x.phone,x.service,x.area,x.details,x.tracking_id].join(" ").toLowerCase();
-  return matchesStatus&&(!term||searchable.includes(term));
+  return matchesStatus&&matchesDate&&(!term||searchable.includes(term));
  });
  $("bookings").innerHTML=filtered.map(x=>{
   const assigned=workerById[x.assigned_worker_id];
@@ -80,6 +89,6 @@ window.assignWorker=async bookingId=>{
 };
 window.updateRow=async(table,id,column,value)=>{if(!confirm("क्या आप "+value+" करना चाहते हैं?"))return;const {error}=await db.from(table).update({[column]:value}).eq("id",id);if(error)alert(error.message);else refresh()};
 $("login").addEventListener("submit",async e=>{e.preventDefault();const f=new FormData(e.target);$("loginStatus").textContent="Login हो रहा है…";const {error}=await db.auth.signInWithPassword({email:f.get("email"),password:f.get("password")});if(error){$("loginStatus").textContent=error.message;return}try{if(!await isAdmin())throw new Error("Admin access नहीं मिला।");$("loginBox").hidden=true;$("dashboard").hidden=false;$("who").textContent="Signed in: "+(await db.auth.getUser()).data.user.email;refresh()}catch(err){$("loginStatus").textContent=err.message;await db.auth.signOut()}});
-$("bookingSearch").addEventListener("input",renderBookings);$("bookingStatusFilter").addEventListener("change",renderBookings);$("workerSearch").addEventListener("input",renderWorkers);$("workerStatusFilter").addEventListener("change",renderWorkers);$("workerAvailabilityFilter").addEventListener("change",renderWorkers);
+$("bookingSearch").addEventListener("input",renderBookings);$("bookingStatusFilter").addEventListener("change",renderBookings);$("bookingDateFilter").addEventListener("change",renderBookings);$("workerSearch").addEventListener("input",renderWorkers);$("workerStatusFilter").addEventListener("change",renderWorkers);$("workerAvailabilityFilter").addEventListener("change",renderWorkers);
 $("logout").onclick=async()=>{await db.auth.signOut();location.reload()};$("refresh").onclick=refresh;
 </script></body></html>
