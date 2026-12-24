@@ -28,3 +28,9 @@ The database has not been verified as part of this static review. Before public 
 5. The required RPCs exist and have the intended grants.
 
 Do not deploy until the database checks and end-to-end tests pass.
+
+## Consolidated database setup
+- `supabase/final_database_setup.sql` now combines assignment support, customer tracking, worker password-login mapping, notification/status functions, and public INSERT hardening in one ordered script.
+- The script does not create Auth users or modify admin membership.
+- It is committed on the Development Branch only. It has not been executed against the live Supabase database.
+- Before execution, run the read-only diagnostics and review current policies. After execution, review all returned policy rows and verify admin-only read/update policies remain correct.
