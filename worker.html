@@ -66,7 +66,7 @@ $("phoneForm").addEventListener("submit",async e=>{
  catch(err){$("loginStatus").textContent="लॉगिन नहीं हुआ: "+err.message;}
  finally{btn.disabled=false;}
 });
-window.updateJobStatus=async(bookingId,newStatus)=>{if(!confirm("क्या आप इस काम की स्थिति "+newStatus+" करना चाहते हैं?"))return;$("dashStatus").textContent="काम अपडेट हो रहा है…";const {error}=await db.rpc("worker_update_booking_status",{p_booking_id:bookingId,p_new_status:newStatus});if(error){$("dashStatus").textContent="अपडेट नहीं हुआ: "+error.message;return;}try{await loadDashboard()}catch(e){$("dashStatus").textContent=e.message}};
+window.updateJobStatus=async(bookingId,newStatus)=>{if(!confirm("क्या आप इस काम की स्थिति "+newStatus+" करना चाहते हैं?"))return;$("dashStatus").textContent="काम अपडेट हो रहा है…";const {data,error}=await db.rpc("worker_update_booking_status",{p_booking_id:bookingId,p_new_status:newStatus});if(error){$("dashStatus").textContent="अपडेट नहीं हुआ: "+error.message;return;}if(data!==true){$("dashStatus").textContent="यह काम अपडेट नहीं हुआ। हो सकता है यह अब आपको Assign न हो या इसकी स्थिति बदल चुकी हो।";return;}try{await loadDashboard()}catch(e){$("dashStatus").textContent=e.message}};
 $("logout").onclick=async()=>{await db.auth.signOut();location.reload()};
 (async()=>{const {data:{session}}=await db.auth.getSession();if(session){try{await loadDashboard()}catch(e){$("loginStatus").textContent=e.message;$("loginCard").hidden=false;$("dashboard").hidden=true}}})();
 </script></body></html>
