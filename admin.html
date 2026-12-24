@@ -18,7 +18,7 @@ async function refresh(){
   if(!await isAdmin())throw new Error("इस खाते को Admin अनुमति नहीं है। admin_users में user_id की जाँच करें।");
   const [b,w]=await Promise.all([
    db.from("bookings").select("*").order("created_at",{ascending:false}).limit(100),
-   db.from("workers").select("id,name,phone,skill,service_area,rate,status,availability").order("created_at",{ascending:false}).limit(200)
+   db.from("workers").select("id,name,phone,skill,experience,service_area,rate,status,availability").order("created_at",{ascending:false}).limit(200)
   ]);
   if(b.error)throw b.error;if(w.error)throw w.error;
   const workers=w.data||[];
@@ -61,8 +61,8 @@ function renderWorkers(){
   const approve=x.status==="Approved" ? "" : '<button onclick="updateRow(\'workers\',\''+safe(x.id)+'\',\'status\',\'Approved\')">Approve</button>';
   const reject=x.status==="Rejected" ? "" : '<button class="secondary" onclick="updateRow(\'workers\',\''+safe(x.id)+'\',\'status\',\'Rejected\')">Reject</button>';
   const availabilityButton=x.availability==="Available" ? '<button class="secondary" onclick="updateRow(\'workers\',\''+safe(x.id)+'\',\'availability\',\'Unavailable\')">Unavailable करें</button>' : '<button onclick="updateRow(\'workers\',\''+safe(x.id)+'\',\'availability\',\'Available\')">Available करें</button>';
-  return "<tr><td>"+safe(x.name)+"<br>"+safe(x.phone)+"</td><td>"+safe(x.skill)+"</td><td>"+safe(x.service_area)+"</td><td>₹"+safe(x.rate)+"</td><td>"+safe(x.status||"Pending")+" / "+safe(x.availability||"—")+"</td><td>"+approve+reject+availabilityButton+"</td></tr>";
- }).join("")||"<tr><td colspan='6'>इस खोज / filter में कोई कारीगर नहीं।</td></tr>";
+  return "<tr><td>"+safe(x.name)+"<br>"+safe(x.phone)+"</td><td>"+safe(x.skill)+"</td><td>"+safe(x.experience)+"</td><td>"+safe(x.service_area)+"</td><td>₹"+safe(x.rate)+"</td><td>"+safe(x.status||"Pending")+" / "+safe(x.availability||"—")+"</td><td>"+approve+reject+availabilityButton+"</td></tr>";
+ }).join("")||"<tr><td colspan='7'>इस खोज / filter में कोई कारीगर नहीं।</td></tr>";
 }
 function renderBookings(){
  const term=($("bookingSearch").value||"").trim().toLowerCase();
