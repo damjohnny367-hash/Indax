@@ -38,7 +38,8 @@
 <label>Tracking ID *</label><input name="tracking_id" required placeholder="अपनी Booking Tracking ID डालें">
 <button type="submit">बुकिंग स्टेटस देखें</button><div class="status" id="trackingStatus" role="status"></div>
 </form><p class="muted">बुकिंग भेजने के बाद मिली Tracking ID यहाँ डालें। इसे संभालकर रखें।</p></section></div>
-<section class="card" style="margin-top:18px"><h2>कारीगर लॉगिन</h2><p class="muted">रजिस्टर्ड कारीगर अपनी प्रोफाइल और Assign हुए काम देखने के लिए लॉगिन करें।</p><a href="worker.html" style="display:block;text-align:center;background:#0d6380;color:white;text-decoration:none;padding:13px 18px;border-radius:9px;font-weight:700">Worker Login खोलें</a></section>\n</main><footer>Kaam Saathi · स्थानीय काम, स्थानीय कारीगर</footer>
+<section class="card" style="margin-top:18px"><h2>कारीगर लॉगिन</h2><p class="muted">रजिस्टर्ड कारीगर अपनी प्रोफाइल और Assign हुए काम देखने के लिए लॉगिन करें।</p><a href="worker.html" style="display:block;text-align:center;background:#0d6380;color:white;text-decoration:none;padding:13px 18px;border-radius:9px;font-weight:700">Worker Login खोलें</a></section>
+</main><footer>Kaam Saathi · स्थानीय काम, स्थानीय कारीगर</footer>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script>
 const SUPABASE_URL="https://runglrocnnyonvipeiji.supabase.co";
@@ -66,7 +67,7 @@ async function submitForm(form,table,statusId,makePayload){
  finally{btn.disabled=false;}
 }
 document.getElementById("booking").addEventListener("submit",e=>{e.preventDefault();submitForm(e.target,"bookings","bookingStatus",v=>v)});
-document.getElementById("worker").addEventListener("submit",e=>{e.preventDefault();submitForm(e.target,"workers","workerStatus",v=>({...v,experience:v.experience||null,rate:Number(v.rate),skills:[v.skill]}))});
+document.getElementById("worker").addEventListener("submit",e=>{e.preventDefault();submitForm(e.target,"workers","workerStatus",v=>({...v,experience:v.experience||null,rate:String(v.rate),skills:[v.skill]}))});
 document.getElementById("tracking").addEventListener("submit",async e=>{
  e.preventDefault();
  const form=e.target,status=document.getElementById("trackingStatus"),btn=form.querySelector("button");
@@ -77,15 +78,15 @@ document.getElementById("tracking").addEventListener("submit",async e=>{
   if(error)throw error;
   const booking=Array.isArray(data)?data[0]:data;
   if(!booking){status.textContent="इस Tracking ID से कोई बुकिंग नहीं मिली। ID दोबारा जाँचें।";return;}
-  status.textContent="बुकिंग मिल गई!\\nस्टेटस: "+(booking.booking_status||"अभी अपडेट नहीं")+
-   "\\nसेवा: "+(booking.service||"-")+"\\nइलाका: "+(booking.service_area||"-")+
-   "\\nसमय: "+(booking.preferred_time||"-")+
-   (booking.assigned_worker_name?"\\nकारीगर: "+booking.assigned_worker_name:"\\nकारीगर अभी Assign नहीं हुआ")+
-   (booking.assigned_worker_skill?"\\nहुनर: "+booking.assigned_worker_skill:"")+
-   (booking.assigned_worker_rate?"\\nफीस: ₹"+booking.assigned_worker_rate:"");
+  status.textContent="बुकिंग मिल गई!\nस्टेटस: "+(booking.booking_status||"अभी अपडेट नहीं")+
+   "\nसेवा: "+(booking.service||"-")+"\nइलाका: "+(booking.service_area||"-")+
+   "\nसमय: "+(booking.preferred_time||"-")+
+   (booking.assigned_worker_name?"\nकारीगर: "+booking.assigned_worker_name:"\nकारीगर अभी Assign नहीं हुआ")+
+   (booking.assigned_worker_skill?"\nहुनर: "+booking.assigned_worker_skill:"")+
+   (booking.assigned_worker_rate?"\nफीस: ₹"+booking.assigned_worker_rate:"");
   const {data:updates,error:updatesError}=await db.rpc("get_customer_booking_notifications",{p_tracking_id:trackingId});
   if(updatesError)throw updatesError;
-  status.textContent+="\\n\\nबुकिंग अपडेट:\\n"+((updates||[]).map(n=>"• "+n.notification_message).join("\\n")||"अभी कोई अपडेट नहीं।");
+  status.textContent+="\n\nबुकिंग अपडेट:\n"+((updates||[]).map(n=>"• "+n.notification_message).join("\n")||"अभी कोई अपडेट नहीं।");
  }catch(err){status.textContent="स्टेटस नहीं मिल पाया: "+(err.message||"कृपया बाद में प्रयास करें");}
  finally{btn.disabled=false;}
 });
