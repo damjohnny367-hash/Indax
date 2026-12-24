@@ -53,7 +53,7 @@ async function loadDashboard(){
  if(notificationsError)throw notificationsError;
  $("workerName").textContent="नमस्ते, "+worker.name;
  $("workerInfo").textContent="हुनर: "+(worker.skill||"—")+" · क्षेत्र: "+(worker.service_area||"—")+" · आपकी फीस: ₹"+(worker.rate??"—")+" · उपलब्धता: "+(worker.availability||"—");
- $("jobs").innerHTML=(jobs||[]).map(j=>{const done=j.status==="Completed";const actions=done?"काम पूरा":"<button onclick=\"updateJobStatus(\'"+safe(j.id)+"\',\'In Progress\')\">काम शुरू</button><button onclick=\"updateJobStatus(\'"+safe(j.id)+"\',\'Completed\')\">काम पूरा</button>";return "<tr><td>"+safe(j.customer_name)+"<br>मोबाइल: "+safe(j.phone)+"</td><td>"+safe(j.service)+"<br>"+safe(j.details)+"</td><td>"+safe(j.area)+"</td><td>"+safe(j.preferred_time)+"</td><td>"+safe(j.status||"Pending")+"</td><td>"+actions+"</td></tr>"}).join("")||"<tr><td colspan='6'>अभी आपको कोई काम Assign नहीं हुआ है।</td></tr>";
+ $("jobs").innerHTML=(jobs||[]).map(j=>{let actions="—";if(j.status==="Assigned"||j.status==="Accepted"){actions="<button onclick=\"updateJobStatus('"+safe(j.id)+"','In Progress')\">काम शुरू</button><button onclick=\"updateJobStatus('"+safe(j.id)+"','Completed')\">काम पूरा</button>";}else if(j.status==="In Progress"){actions="<button onclick=\"updateJobStatus('"+safe(j.id)+"','Completed')\">काम पूरा</button>";}else if(j.status==="Completed"){actions="काम पूरा";}return "<tr><td>"+safe(j.customer_name)+"<br>मोबाइल: "+safe(j.phone)+"</td><td>"+safe(j.service)+"<br>"+safe(j.details)+"</td><td>"+safe(j.area)+"</td><td>"+safe(j.preferred_time)+"</td><td>"+safe(j.status||"Pending")+"</td><td>"+actions+"</td></tr>"}).join("")||"<tr><td colspan='6'>अभी आपको कोई काम Assign नहीं हुआ है।</td></tr>";
  $("notificationList").innerHTML=(notifications||[]).map(n=>"<li>"+safe(n.notification_message)+" — "+safe(n.service)+" ("+safe(n.service_area)+")</li>").join("")||"<li>अभी कोई नया अपडेट नहीं।</li>";
  $("loginCard").hidden=true;$("dashboard").hidden=false;
  $("dashStatus").textContent="डेटा अपडेट हो गया। यहाँ केवल आपको सौंपे गए काम दिखते हैं।";
@@ -63,7 +63,7 @@ $("phoneForm").addEventListener("submit",async e=>{
  const btn=e.target.querySelector('button[type="submit"]');btn.disabled=true;$("loginStatus").textContent="लॉगिन हो रहा है…";
  try{const email=phone.replace(/[^0-9]/g,"").slice(-10)+"@worker.kaamsaathi.in";
  const {error}=await db.auth.signInWithPassword({email,password});if(error)throw error;await loadDashboard();}
- catch(err){$("loginStatus").textContent="लॉगिन नहीं हुआ: "+err.message;}
+ catch(err){await db.auth.signOut();$("loginStatus").textContent="लॉगिन नहीं हुआ: "+err.message;}
  finally{btn.disabled=false;}
 });
 window.updateJobStatus=async(bookingId,newStatus)=>{if(!confirm("क्या आप इस काम की स्थिति "+newStatus+" करना चाहते हैं?"))return;$("dashStatus").textContent="काम अपडेट हो रहा है…";const {data,error}=await db.rpc("worker_update_booking_status",{p_booking_id:bookingId,p_new_status:newStatus});if(error){$("dashStatus").textContent="अपडेट नहीं हुआ: "+error.message;return;}if(data!==true){$("dashStatus").textContent="यह काम अपडेट नहीं हुआ। हो सकता है यह अब आपको Assign न हो या इसकी स्थिति बदल चुकी हो।";return;}try{await loadDashboard()}catch(e){$("dashStatus").textContent=e.message}};
