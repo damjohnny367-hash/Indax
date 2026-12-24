@@ -127,7 +127,7 @@ BEGIN
 END;
 $$;
 
-REVOKE ALL ON FUNCTION public.worker_update_booking_status(uuid, text) FROM PUBLIC;
+REVOKE ALL ON FUNCTION public.worker_update_booking_status(uuid, text) FROM PUBLIC, anon, authenticated;
 GRANT EXECUTE ON FUNCTION public.worker_update_booking_status(uuid, text) TO authenticated;
 
 
@@ -328,7 +328,22 @@ ORDER BY tablename, policyname;
 
 
 -- =========================================================
--- 5. Final consolidated verification
+-- 5. Restrict direct execution of trigger-only functions
+-- =========================================================
+-- These functions are invoked by database triggers, not by browser clients.
+-- Revoking EXECUTE from client roles does not disable their attached triggers.
+
+REVOKE ALL ON FUNCTION public.create_admin_notification() FROM PUBLIC, anon, authenticated;
+REVOKE ALL ON FUNCTION public.generate_booking_code() FROM PUBLIC, anon, authenticated;
+REVOKE ALL ON FUNCTION public.log_booking_notification() FROM PUBLIC, anon, authenticated;
+REVOKE ALL ON FUNCTION public.protect_new_worker() FROM PUBLIC, anon, authenticated;
+REVOKE ALL ON FUNCTION public.record_booking_status() FROM PUBLIC, anon, authenticated;
+REVOKE ALL ON FUNCTION public.sync_worker_availability() FROM PUBLIC, anon, authenticated;
+REVOKE ALL ON FUNCTION public.update_booking_timestamp() FROM PUBLIC, anon, authenticated;
+REVOKE ALL ON FUNCTION public.validate_worker_assignment() FROM PUBLIC, anon, authenticated;
+
+-- =========================================================
+-- 6. Final consolidated verification
 -- =========================================================
 SELECT table_name, column_name, data_type
 FROM information_schema.columns
