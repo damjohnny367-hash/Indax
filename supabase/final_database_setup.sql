@@ -289,7 +289,12 @@ ORDER BY routine_name;
 
 
 -- =========================================================
--- 4. Harden public INSERT policies
+-- 4. Grant only the table operation needed for public registration
+-- RLS policies below still validate every public INSERT.
+GRANT INSERT ON TABLE public.bookings, public.workers TO anon, authenticated;
+
+-- =========================================================
+-- 5. Harden public INSERT policies
 -- =========================================================
 -- Kaam Saathi: public registration hardening
 -- Run once in Supabase SQL Editor before public launch.
@@ -328,7 +333,7 @@ ORDER BY tablename, policyname;
 
 
 -- =========================================================
--- 5. Restrict direct execution of trigger-only functions
+-- 6. Restrict direct execution of trigger-only functions
 -- =========================================================
 -- These functions are invoked by database triggers, not by browser clients.
 -- Revoking EXECUTE from client roles does not disable their attached triggers.
@@ -343,7 +348,7 @@ REVOKE ALL ON FUNCTION public.update_booking_timestamp() FROM PUBLIC, anon, auth
 REVOKE ALL ON FUNCTION public.validate_worker_assignment() FROM PUBLIC, anon, authenticated;
 
 -- =========================================================
--- 6. Final consolidated verification
+-- 7. Final consolidated verification
 -- =========================================================
 SELECT table_name, column_name, data_type
 FROM information_schema.columns
