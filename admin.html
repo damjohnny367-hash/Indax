@@ -36,6 +36,7 @@ async function refresh(){
   const workerById=Object.fromEntries(workers.map(x=>[x.id,x]));
   renderBookings();
   renderWorkers();
+  await loadAdminNotifications();
   $("dashStatus").textContent="डेटा अपडेट हो गया। Approved और Available कारीगर ही assignment list में दिखेंगे।";
  }catch(e){$("dashStatus").textContent="त्रुटि: "+e.message}
 }
@@ -70,6 +71,8 @@ function renderBookings(){
  const workerById=Object.fromEntries(workerRows.map(k=>[k.id,k]));
  const filtered=bookingRows.filter(x=>{
   const matchesStatus=!status||(x.status||"Pending")===status;
+  const selectedDate=$("bookingDateFilter").value;
+  const matchesDate=!selectedDate||String(x.created_at||"").slice(0,10)===selectedDate;
   const searchable=[x.customer_name,x.phone,x.service,x.area,x.details,x.tracking_id].join(" ").toLowerCase();
   return matchesStatus&&matchesDate&&(!term||searchable.includes(term));
  });
