@@ -1,54 +1,79 @@
--- Kaam Saathi: read-only Supabase security diagnostics
--- Safe to run in Supabase SQL Editor. This script does not change data, grants, or policies.
+-- Kaam Saathi: read-only security and setup diagnostics
+-- Safe to run in Supabase SQL Editor. This script makes NO database changes.
+-- Review results before final deployment.
 
--- 1) Confirm whether the expected tables exist and whether RLS is enabled.
-select
-  n.nspname as schema_name,
-  c.relname as table_name,
-  c.relrowsecurity as rls_enabled,
-  c.relforcerowsecurity as rls_forced
-from pg_class c
-join pg_namespace n on n.oid = c.relnamespace
-where n.nspname = 'public'
-  and c.relname in ('bookings', 'workers', 'admin_users')
-  and c.relkind = 'r'
-order by c.relname;
+-- 1) RLS status for relevant tables.
+SELECT n.nspname AS schema_name, c.relname AS table_name,
+       c.relrowsecurity AS rls_enabled, c.relforcerowsecurity AS rls_forced
+FROM pg_class c
+JOIN pg_namespace n ON n.oid = c.relnamespace
+WHERE n.nspname = 'public'
+  AND c.relname IN ('bookings','workers','admin_users','booking_notifications')
+  AND c.relkind = 'r'
+ORDER BY c.relname;
 
--- 2) List actual columns, types, nullability, and defaults.
-select
-  table_name,
-  ordinal_position,
-  column_name,
-  data_type,
-  is_nullable,
-  column_default
-from information_schema.columns
-where table_schema = 'public'
-  and table_name in ('bookings', 'workers', 'admin_users')
-order by table_name, ordinal_position;
+-- 2) Relevant columns and defaults.
+SELECT table_name, ordinal_position, column_name, data_type,
+       is_nullable, column_default
+FROM information_schema.columns
+WHERE table_schema = 'public'
+  AND table_name IN ('bookings','workers','admin_users','booking_notifications')
+ORDER BY table_name, ordinal_position;
 
--- 3) List existing RLS policies. Review roles, commands, USING, and WITH CHECK.
-select
-  schemaname,
-  tablename,
-  policyname,
-  permissive,
-  roles,
-  cmd,
-  qual as using_expression,
-  with_check
-from pg_policies
-where schemaname = 'public'
-  and tablename in ('bookings', 'workers', 'admin_users')
-order by tablename, policyname;
+-- 3) ALL policies on the relevant tables. Multiple permissive policies for
+-- the same command are OR-combined; check for unexpected public INSERT paths.
+SELECT schemaname, tablename, policyname, permissive, roles, cmd,
+       qual AS using_expression, with_check
+FROM pg_policies
+WHERE schemaname = 'public'
+  AND tablename IN ('bookings','workers','admin_users','booking_notifications')
+ORDER BY tablename, cmd, policyname;
 
--- 4) List table-level privileges granted to API roles.
-select
-  table_name,
-  grantee,
-  privilege_type
-from information_schema.role_table_grants
-where table_schema = 'public'
-  and table_name in ('bookings', 'workers', 'admin_users')
-  and grantee in ('anon', 'authenticated', 'service_role')
-order by table_name, grantee, privilege_type;
+-- 4) Table privileges for API roles.
+SELECT table_name, grantee, privilege_type
+FROM information_schema.role_table_grants
+WHERE table_schema = 'public'
+  AND table_name IN ('bookings','workers','admin_users','booking_notifications')
+  AND grantee IN ('anon','authenticated','service_role')
+ORDER BY table_name, grantee, privilege_type;
+
+-- 5) Required RPC existence, signatures, SECURITY DEFINER and EXECUTE grants.
+SELECT p.proname AS function_name,
+       pg_get_function_identity_arguments(p.oid) AS arguments,
+       p.prosecdef AS security_definer,
+       has_function_privilege('anon', p.oid, 'EXECUTE') AS anon_can_execute,
+       has_function_privilege('authenticated', p.oid, 'EXECUTE') AS authenticated_can_execute,
+       has_function_privilege('public', p.oid, 'EXECUTE') AS public_can_execute
+FROM pg_proc p
+JOIN pg_namespace n ON n.oid = p.pronamespace
+WHERE n.nspname = 'public'
+  AND p.proname IN (
+    'get_booking_tracking',
+    'get_customer_booking_notifications',
+    'get_worker_booking_notifications',
+    'get_admin_booking_notifications',
+    'worker_update_booking_status'
+  )
+ORDER BY p.proname;
+
+-- 6) Expected notification triggers.
+SELECT trigger_name, event_manipulation, event_object_table,
+       action_timing, action_statement
+FROM information_schema.triggers
+WHERE trigger_schema = 'public'
+  AND event_object_table = 'bookings'
+  AND trigger_name IN (
+    'booking_notifications_after_insert',
+    'booking_notifications_after_update'
+  )
+ORDER BY trigger_name, event_manipulation;
+
+-- 7) Tracking and worker-link indexes / constraints.
+SELECT tablename, indexname, indexdef
+FROM pg_indexes
+WHERE schemaname = 'public'
+  AND tablename IN ('bookings','workers','booking_notifications')
+ORDER BY tablename, indexname;
+
+-- IMPORTANT: This report is diagnostic only. Do not assume security is correct
+-- until the returned policy expressions and grants have been reviewed.
