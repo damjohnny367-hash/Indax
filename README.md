@@ -11,6 +11,10 @@ Kaam Saathi is a local customer-to-worker booking platform, starting in Katni, M
 ## Configuration
 The frontend uses the Supabase project URL and public publishable key. Never put a Supabase `service_role` or secret key in browser code.
 
+## Database security before public launch
+- Run `supabase/public_registration_security.sql` in Supabase SQL Editor. It prevents public users from self-approving worker profiles, setting availability, or linking an Auth user during registration.
+- Keep the existing admin-only read/update policies and worker `auth_user_id` policies in place.
+
 ## Deployment
 Connect this repository to Netlify and set the publish directory to `/` (repository root). Netlify can build/deploy from GitHub automatically after each commit.
 
