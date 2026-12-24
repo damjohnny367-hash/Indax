@@ -15,7 +15,7 @@
 <div style="background:#eff6ff;border:1px solid #bfdbfe;padding:12px;border-radius:10px;margin:12px 0">यह लॉगिन SMS OTP के बिना चलेगा। सुरक्षा के लिए Worker अकाउंट Admin बनाएगा; फिर Worker अपने मोबाइल नंबर और दिए गए Password से लॉगिन करेगा।</div>
 <form id="phoneForm">
 <label>मोबाइल नंबर (+91 सहित)</label><br>
-<input id="phone" type="tel" placeholder="+919876543210" pattern="\+[0-9]{10,15}" required>
+<input id="phone" type="tel" placeholder="+919876543210" pattern="[+]?[0-9]{10,15}" required>
 <label>Password (कम से कम 8 अक्षर)</label><br>
 <input id="password" type="password" minlength="8" autocomplete="current-password" required>
 <br><button type="submit">लॉगिन करें</button>
