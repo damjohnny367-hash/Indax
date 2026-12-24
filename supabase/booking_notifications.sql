@@ -1,6 +1,8 @@
 -- Kaam Saathi: in-app booking notifications (no SMS provider required).
 -- Customers read updates with their private tracking UUID.
--- Workers read updates only for bookings currently assigned to their authenticated phone.
+-- Workers read updates only for bookings assigned to their linked Auth user.
+
+ALTER TABLE public.workers ADD COLUMN IF NOT EXISTS auth_user_id uuid UNIQUE REFERENCES auth.users(id) ON DELETE SET NULL;
 
 CREATE TABLE IF NOT EXISTS public.booking_notifications (
   id bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
@@ -89,9 +91,7 @@ AS $$
   FROM public.booking_notifications n
   JOIN public.bookings b ON b.id = n.booking_id
   JOIN public.workers w ON w.id = b.assigned_worker_id
-  WHERE right(regexp_replace(COALESCE(w.phone, ''), '[^0-9]', '', 'g'), 10) =
-        right(regexp_replace(COALESCE(auth.jwt() ->> 'phone', ''), '[^0-9]', '', 'g'), 10)
-    AND length(right(regexp_replace(COALESCE(auth.jwt() ->> 'phone', ''), '[^0-9]', '', 'g'), 10)) = 10
+  WHERE w.auth_user_id = auth.uid()
     AND w.status = 'Approved'
   ORDER BY n.created_at DESC
   LIMIT 30;
