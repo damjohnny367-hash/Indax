@@ -230,7 +230,7 @@ AS $$
 $$;
 
 REVOKE ALL ON FUNCTION public.get_customer_booking_notifications(uuid) FROM PUBLIC;
-REVOKE ALL ON FUNCTION public.get_worker_booking_notifications() FROM PUBLIC;
+REVOKE ALL ON FUNCTION public.get_worker_booking_notifications() FROM PUBLIC, anon, authenticated;
 GRANT EXECUTE ON FUNCTION public.get_customer_booking_notifications(uuid) TO anon, authenticated;
 GRANT EXECUTE ON FUNCTION public.get_worker_booking_notifications() TO authenticated;
 
