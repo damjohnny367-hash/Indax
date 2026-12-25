@@ -234,46 +234,11 @@ REVOKE ALL ON FUNCTION public.get_worker_booking_notifications() FROM PUBLIC, an
 GRANT EXECUTE ON FUNCTION public.get_customer_booking_notifications(uuid) TO anon, authenticated;
 GRANT EXECUTE ON FUNCTION public.get_worker_booking_notifications() TO authenticated;
 
--- Admin-only notification history. The function checks the signed-in user's admin_users row.
-CREATE OR REPLACE FUNCTION public.get_admin_booking_notifications()
-RETURNS TABLE (
-  notification_id bigint,
-  booking_id uuid,
-  customer_name text,
-  customer_phone text,
-  service text,
-  service_area text,
-  event_type text,
-  notification_message text,
-  notification_created_at timestamptz
-)
-LANGUAGE plpgsql
-STABLE
-SECURITY DEFINER
-SET search_path = public
-AS $$
-BEGIN
-  IF auth.uid() IS NULL OR NOT EXISTS (
-    SELECT 1 FROM public.admin_users a WHERE a.user_id = auth.uid()
-  ) THEN
-    RAISE EXCEPTION 'Admin access required';
-  END IF;
-
-  RETURN QUERY
-  SELECT n.id, b.id, b.customer_name::text, b.phone::text,
-         b.service::text, b.area::text, n.event_type,
-         n.message, n.created_at
-  FROM public.booking_notifications n
-  JOIN public.bookings b ON b.id = n.booking_id
-  ORDER BY n.created_at DESC
-  LIMIT 100;
-END;
-$$;
-
-REVOKE ALL ON FUNCTION public.get_admin_booking_notifications() FROM PUBLIC, anon;
-GRANT EXECUTE ON FUNCTION public.get_admin_booking_notifications() TO authenticated;
-
-
+-- Admin notifications are intentionally kept on the existing admin_notifications table.
+-- Do not replace get_admin_booking_notifications() here: admin.html expects the
+-- admin_notifications_fix.sql result shape (notification_id, notification_message,
+-- customer_name, customer_phone, service, service_area, event_type, notification_created_at).
+-- Keep that existing RPC intact; booking_notifications is used for customer/worker updates.
 
 -- Final verification: expected four functions.
 SELECT routine_name
