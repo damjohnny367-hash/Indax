@@ -1,0 +1,2 @@
+[functions.create-worker-account]
+verify_jwt = true
