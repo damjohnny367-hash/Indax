@@ -44,7 +44,7 @@ async function loadAdminNotifications(){
  const box=$("adminNotifications");
  box.textContent="Notifications लोड हो रहे हैं…";
  const {data,error}=await db.rpc("get_admin_booking_notifications");
- if(error){box.textContent="Admin notifications चालू करने के लिए Supabase में booking_notifications.sql का नया अपडेटेड SQL चलाएँ। विवरण: "+error.message;return}
+ if(error){box.textContent="Admin notifications लोड नहीं हो पाए। Supabase में admin_notifications_fix.sql लागू है या नहीं जाँचें। विवरण: "+error.message;return}
  if(!data||!data.length){box.textContent="अभी कोई notification history नहीं है।";return}
  box.innerHTML=data.map(n=>"<div style='padding:10px 0;border-bottom:1px solid #e2e8f0'><b>"+safe(n.notification_message)+"</b><br>"+safe(n.customer_name)+" · "+safe(n.customer_phone)+"<br><small>"+safe(n.service)+" · "+safe(n.service_area)+" · "+safe(n.event_type)+" · "+safe(new Date(n.notification_created_at).toLocaleString("en-IN"))+"</small></div>").join("");
 }
