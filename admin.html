@@ -89,8 +89,13 @@ window.assignWorker=async bookingId=>{
  const chosen=$("assign-"+bookingId).value;
  if(!chosen){alert("पहले कारीगर चुनें।");return}
  if(!confirm("क्या चुने हुए कारीगर को यह काम सौंपना है?"))return;
- const {error}=await db.from("bookings").update({assigned_worker_id:chosen,status:"Assigned"}).eq("id",bookingId);
+ const {data,error}=await db.rpc("admin_assign_worker_to_booking",{
+  p_booking_id:bookingId,
+  p_worker_id:chosen
+ });
  if(error){alert("काम सौंपा नहीं जा सका: "+error.message);return}
+ if(data!==true){alert("काम सौंपने की पुष्टि नहीं मिली।");return}
+ alert("कारीगर सफलतापूर्वक Assign हो गया।");
  refresh();
 };
 window.updateRow=async(table,id,column,value)=>{if(!confirm("क्या आप "+value+" करना चाहते हैं?"))return;const {error}=await db.from(table).update({[column]:value}).eq("id",id);if(error)alert(error.message);else refresh()};
