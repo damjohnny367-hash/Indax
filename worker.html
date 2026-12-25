@@ -1,0 +1,72 @@
+<!doctype html>
+<html lang="hi">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Kaam Saathi — Worker Login</title>
+<style>
+*{box-sizing:border-box}body{margin:0;font-family:system-ui,sans-serif;background:#f3f6fa;color:#172033}.wrap{max-width:900px;margin:28px auto;padding:0 14px}.card{background:#fff;padding:22px;border-radius:14px;box-shadow:0 4px 20px #0000000c;margin:16px 0}input{width:100%;max-width:380px;padding:12px;border:1px solid #cbd5e1;border-radius:8px;margin:8px 0;font:inherit}button{padding:11px 16px;border:0;border-radius:8px;background:#145c78;color:#fff;cursor:pointer;margin:6px 4px 6px 0;font:inherit}button:disabled{opacity:.6}.secondary{background:#475569}.muted{color:#64748b}.status{white-space:pre-wrap;margin-top:10px}.row{overflow:auto}table{width:100%;border-collapse:collapse;min-width:650px}td,th{text-align:left;padding:10px;border-bottom:1px solid #e2e8f0;vertical-align:top}
+</style>
+</head>
+<body><main class="wrap">
+<h1>Kaam Saathi — कारीगर लॉगिन</h1>
+<p class="muted">अपने रजिस्टर्ड मोबाइल नंबर और Password से लॉगिन करके केवल अपने Assign किए गए काम देखें।</p>
+<section class="card" id="loginCard">
+<h2>मोबाइल नंबर + Password लॉगिन</h2>
+<div style="background:#eff6ff;border:1px solid #bfdbfe;padding:12px;border-radius:10px;margin:12px 0">यह लॉगिन SMS OTP के बिना चलेगा। सुरक्षा के लिए Worker अकाउंट Admin बनाएगा; फिर Worker अपने मोबाइल नंबर और दिए गए Password से लॉगिन करेगा।</div>
+<form id="phoneForm">
+<label>मोबाइल नंबर (+91 सहित)</label><br>
+<input id="phone" type="tel" placeholder="+919876543210" pattern="[+]?[0-9]{10,15}" required>
+<label>Password (कम से कम 8 अक्षर)</label><br>
+<input id="password" type="password" minlength="8" autocomplete="current-password" required>
+<br><button type="submit">लॉगिन करें</button>
+</form>
+<div id="loginStatus" class="status" role="status"></div>
+</section>
+<section class="card" id="dashboard" hidden>
+<b id="workerName"></b> <button class="secondary" id="logout">Logout</button>
+<p id="workerInfo" class="muted"></p>
+<h2>मुझे सौंपे गए काम</h2>
+<div class="row"><table><thead><tr><th>ग्राहक</th><th>सेवा / विवरण</th><th>इलाका</th><th>समय</th><th>स्थिति</th><th>कार्रवाई</th></tr></thead><tbody id="jobs"></tbody></table></div>
+<h3>बुकिंग अपडेट / Notifications</h3><ul id="notificationList"><li>अभी कोई नया अपडेट नहीं।</li></ul><div id="dashStatus" class="status"></div>
+</section>
+</main>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script>
+const db=window.supabase.createClient("https://runglrocnnyonvipeiji.supabase.co","sb_publishable_K-z6iKauBtqaOjkUzqhwow_PIdYvUr4");
+const $=id=>document.getElementById(id);
+const safe=v=>String(v??"—").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+let loginPhone="";
+async function loadDashboard(){
+ $("dashStatus").textContent="आपका प्रोफाइल और काम लोड हो रहा है…";
+ const {data:{user},error:userError}=await db.auth.getUser();
+ if(userError)throw userError;
+ if(!user)throw new Error("लॉगिन नहीं मिला। दोबारा लॉगिन करें।");
+ const {data:workers,error:workerError}=await db.from("workers").select("id,name,phone,skill,service_area,rate,status,availability").eq("auth_user_id",user.id);
+ if(workerError)throw workerError;
+ if(!workers||workers.length===0)throw new Error("इस मोबाइल नंबर से कारीगर रजिस्ट्रेशन नहीं मिला। उसी नंबर से लॉगिन करें जिससे रजिस्ट्रेशन किया था।");
+ if(workers.length>1)throw new Error("इस मोबाइल नंबर पर एक से अधिक कारीगर प्रोफाइल हैं। Admin से संपर्क करें।");
+ const worker=workers[0];
+ if(worker.status!=="Approved")throw new Error("आपका कारीगर अकाउंट अभी Admin द्वारा Approve नहीं हुआ है।");
+ const {data:jobs,error:jobsError}=await db.from("bookings").select("id,created_at,customer_name,phone,service,area,preferred_time,details,status").eq("assigned_worker_id",worker.id).order("created_at",{ascending:false}).limit(100);
+ if(jobsError)throw jobsError;
+ const {data:notifications,error:notificationsError}=await db.rpc("get_worker_booking_notifications");
+ if(notificationsError)throw notificationsError;
+ $("workerName").textContent="नमस्ते, "+worker.name;
+ $("workerInfo").textContent="हुनर: "+(worker.skill||"—")+" · क्षेत्र: "+(worker.service_area||"—")+" · आपकी फीस: ₹"+(worker.rate??"—")+" · उपलब्धता: "+(worker.availability||"—");
+ $("jobs").innerHTML=(jobs||[]).map(j=>{let actions="—";if(j.status==="Assigned"||j.status==="Accepted"){actions="<button onclick=\"updateJobStatus('"+safe(j.id)+"','In Progress')\">काम शुरू</button><button onclick=\"updateJobStatus('"+safe(j.id)+"','Completed')\">काम पूरा</button>";}else if(j.status==="In Progress"){actions="<button onclick=\"updateJobStatus('"+safe(j.id)+"','Completed')\">काम पूरा</button>";}else if(j.status==="Completed"){actions="काम पूरा";}return "<tr><td>"+safe(j.customer_name)+"<br>मोबाइल: "+safe(j.phone)+"</td><td>"+safe(j.service)+"<br>"+safe(j.details)+"</td><td>"+safe(j.area)+"</td><td>"+safe(j.preferred_time)+"</td><td>"+safe(j.status||"Pending")+"</td><td>"+actions+"</td></tr>"}).join("")||"<tr><td colspan='6'>अभी आपको कोई काम Assign नहीं हुआ है।</td></tr>";
+ $("notificationList").innerHTML=(notifications||[]).map(n=>"<li>"+safe(n.notification_message)+" — "+safe(n.service)+" ("+safe(n.service_area)+")</li>").join("")||"<li>अभी कोई नया अपडेट नहीं।</li>";
+ $("loginCard").hidden=true;$("dashboard").hidden=false;
+ $("dashStatus").textContent="डेटा अपडेट हो गया। यहाँ केवल आपको सौंपे गए काम दिखते हैं।";
+}
+$("phoneForm").addEventListener("submit",async e=>{
+ e.preventDefault();const phone=$("phone").value.trim(),password=$("password").value;
+ const btn=e.target.querySelector('button[type="submit"]');btn.disabled=true;$("loginStatus").textContent="लॉगिन हो रहा है…";
+ try{const email=phone.replace(/[^0-9]/g,"").slice(-10)+"@worker.kaamsaathi.in";
+ const {error}=await db.auth.signInWithPassword({email,password});if(error)throw error;await loadDashboard();}
+ catch(err){await db.auth.signOut();$("loginStatus").textContent="लॉगिन नहीं हुआ: "+err.message;}
+ finally{btn.disabled=false;}
+});
+window.updateJobStatus=async(bookingId,newStatus)=>{if(!confirm("क्या आप इस काम की स्थिति "+newStatus+" करना चाहते हैं?"))return;$("dashStatus").textContent="काम अपडेट हो रहा है…";const {data,error}=await db.rpc("worker_update_booking_status",{p_booking_id:bookingId,p_new_status:newStatus});if(error){$("dashStatus").textContent="अपडेट नहीं हुआ: "+error.message;return;}if(data!==true){$("dashStatus").textContent="यह काम अपडेट नहीं हुआ। हो सकता है यह अब आपको Assign न हो या इसकी स्थिति बदल चुकी हो।";return;}try{await loadDashboard()}catch(e){$("dashStatus").textContent=e.message}};
+$("logout").onclick=async()=>{await db.auth.signOut();location.reload()};
+(async()=>{const {data:{session}}=await db.auth.getSession();if(session){try{await loadDashboard()}catch(e){$("loginStatus").textContent=e.message;$("loginCard").hidden=false;$("dashboard").hidden=true}}})();
+</script></body></html>
