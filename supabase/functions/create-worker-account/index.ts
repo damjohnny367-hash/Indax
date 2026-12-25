@@ -42,7 +42,7 @@ Deno.serve(async (req) => {
   if (worker.status !== "Approved") return respond({ error: "पहले Worker को Approve करें।" }, 409);
   if (worker.auth_user_id) return respond({ error: "इस Worker का Login पहले से लिंक है।" }, 409);
 
-  const digits = String(worker.phone || "").replace(/\\D/g, "").slice(-10);
+  const digits = String(worker.phone || "").replace(/\D/g, "").slice(-10);
   if (digits.length !== 10) return respond({ error: "Worker का valid 10-digit मोबाइल नंबर नहीं है।" }, 400);
   const email = digits + "@worker.kaamsaathi.in";
 
