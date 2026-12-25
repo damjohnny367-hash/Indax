@@ -1,5 +1,5 @@
--- Kaam Saathi: prevent marking a worker Available while an active assignment exists.
--- Safe to re-run. Does not change existing worker or booking rows.
+-- Kaam Saathi: prevent invalid worker availability states.
+-- Safe to re-run. Does not change existing rows.
 
 CREATE OR REPLACE FUNCTION public.guard_worker_availability_update()
 RETURNS trigger
@@ -8,19 +8,21 @@ SECURITY DEFINER
 SET search_path = public
 AS $function$
 BEGIN
-  IF NEW.availability = 'Available' THEN
-    IF NEW.status IS DISTINCT FROM 'Approved' THEN
-      RAISE EXCEPTION 'Only approved workers can be marked Available';
-    END IF;
+  -- A non-approved worker must never remain Available.
+  IF NEW.status IS DISTINCT FROM 'Approved' THEN
+    NEW.availability := 'Unavailable';
+    RETURN NEW;
+  END IF;
 
-    IF EXISTS (
-      SELECT 1
-      FROM public.booking_assignments a
-      WHERE a.worker_id = NEW.id
-        AND a.assignment_status = 'Assigned'
-    ) THEN
-      RAISE EXCEPTION 'Worker has an active assignment and cannot be marked Available';
-    END IF;
+  -- An approved worker with an active assignment must not be made Available.
+  IF NEW.availability = 'Available'
+     AND EXISTS (
+       SELECT 1
+       FROM public.booking_assignments a
+       WHERE a.worker_id = NEW.id
+         AND a.assignment_status = 'Assigned'
+     ) THEN
+    RAISE EXCEPTION 'Worker has an active assignment and cannot be marked Available';
   END IF;
 
   RETURN NEW;
