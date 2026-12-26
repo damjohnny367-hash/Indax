@@ -89,11 +89,26 @@ window.assignWorker=async bookingId=>{
  const chosen=$("assign-"+bookingId).value;
  if(!chosen){alert("पहले कारीगर चुनें।");return}
  if(!confirm("क्या चुने हुए कारीगर को यह काम सौंपना है?"))return;
- const {error}=await db.from("bookings").update({assigned_worker_id:chosen,status:"Assigned"}).eq("id",bookingId);
+ const {data,error}=await db.rpc("admin_assign_worker_to_booking",{
+  p_booking_id:bookingId,
+  p_worker_id:chosen
+ });
  if(error){alert("काम सौंपा नहीं जा सका: "+error.message);return}
+ if(data!==true){alert("काम सौंपने की पुष्टि नहीं मिली।");return}
+ alert("कारीगर सफलतापूर्वक Assign हो गया।");
  refresh();
 };
-window.updateRow=async(table,id,column,value)=>{if(!confirm("क्या आप "+value+" करना चाहते हैं?"))return;const {error}=await db.from(table).update({[column]:value}).eq("id",id);if(error)alert(error.message);else refresh()};
+window.updateRow=async(table,id,column,value)=>{
+ if(!confirm("क्या आप "+value+" करना चाहते हैं?"))return;
+ if(table==="bookings"&&column==="status"){
+  const {data,error}=await db.rpc("admin_update_booking_status",{p_booking_id:id,p_new_status:value});
+  if(error){alert("Booking status अपडेट नहीं हुआ: "+error.message);return}
+  if(data!==true){alert("Booking status अपडेट की पुष्टि नहीं मिली।");return}
+  refresh();return;
+ }
+ const {error}=await db.from(table).update({[column]:value}).eq("id",id);
+ if(error)alert(error.message);else refresh()
+};
 $("login").addEventListener("submit",async e=>{e.preventDefault();const f=new FormData(e.target);$("loginStatus").textContent="Login हो रहा है…";const {error}=await db.auth.signInWithPassword({email:f.get("email"),password:f.get("password")});if(error){$("loginStatus").textContent=error.message;return}try{if(!await isAdmin())throw new Error("Admin access नहीं मिला।");$("loginBox").hidden=true;$("dashboard").hidden=false;$("who").textContent="Signed in: "+(await db.auth.getUser()).data.user.email;refresh()}catch(err){$("loginStatus").textContent=err.message;await db.auth.signOut()}});
 $("bookingSearch").addEventListener("input",renderBookings);$("bookingStatusFilter").addEventListener("change",renderBookings);$("bookingDateFilter").addEventListener("change",renderBookings);$("workerSearch").addEventListener("input",renderWorkers);$("workerStatusFilter").addEventListener("change",renderWorkers);$("workerAvailabilityFilter").addEventListener("change",renderWorkers);
 $("logout").onclick=async()=>{await db.auth.signOut();location.reload()};$("refresh").onclick=refresh;
