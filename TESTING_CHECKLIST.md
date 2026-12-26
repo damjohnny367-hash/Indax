@@ -11,6 +11,7 @@ Run these checks on the Development Branch after the database setup is confirmed
 - [ ] Confirm worker SELECT policies use `workers.auth_user_id = auth.uid()` and only expose assigned bookings for Approved workers.
 - [ ] Confirm public tracking and customer notification RPCs return only the fields intended for customers.
 - [ ] Confirm worker status RPC accepts only In Progress / Completed for that worker's assigned booking.
+- [ ] Confirm `admin_update_booking_status` is Admin-only and completing a booking marks its assignment Completed.
 - [ ] Confirm notification triggers and all five RPCs exist with expected grants.
 
 ## Customer flow
@@ -34,6 +35,7 @@ Run these checks on the Development Branch after the database setup is confirmed
 - [ ] Confirm non-admin authenticated users cannot read admin data even if they open admin.html.
 - [ ] Approve / reject a worker and change availability.
 - [ ] Assign an Approved + Available worker to a booking.
+- [ ] Complete an assigned booking from Admin and confirm worker availability returns to Available.
 - [ ] Confirm assignment and status changes create notifications.
 - [ ] Confirm admin can search and filter bookings and workers.
 - [ ] Confirm /admin opens the same dashboard as /admin.html.
