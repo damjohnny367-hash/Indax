@@ -70,8 +70,8 @@ AS $$
   FROM public.bookings AS b
   LEFT JOIN public.workers AS w ON w.id = b.assigned_worker_id
   WHERE upper(b.booking_code) = upper(btrim(p_booking_code))
-    AND right(regexp_replace(coalesce(b.phone, ''), '\\D', '', 'g'), 10)
-        = right(regexp_replace(coalesce(p_phone, ''), '\\D', '', 'g'), 10)
+    AND right(regexp_replace(coalesce(b.phone, ''), '[^0-9]', '', 'g'), 10)
+        = right(regexp_replace(coalesce(p_phone, ''), '[^0-9]', '', 'g'), 10)
   LIMIT 1;
 $$;
 
@@ -92,8 +92,8 @@ AS $$
   FROM public.booking_notifications n
   JOIN public.bookings b ON b.id = n.booking_id
   WHERE upper(b.booking_code) = upper(btrim(p_booking_code))
-    AND right(regexp_replace(coalesce(b.phone, ''), '\\D', '', 'g'), 10)
-        = right(regexp_replace(coalesce(p_phone, ''), '\\D', '', 'g'), 10)
+    AND right(regexp_replace(coalesce(b.phone, ''), '[^0-9]', '', 'g'), 10)
+        = right(regexp_replace(coalesce(p_phone, ''), '[^0-9]', '', 'g'), 10)
   ORDER BY n.created_at DESC
   LIMIT 30;
 $$;
