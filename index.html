@@ -35,9 +35,10 @@
 </div>
 <div class="grid" style="margin-top:18px">
 <section class="card"><h2>मेरी बुकिंग का स्टेटस देखें</h2><form id="tracking">
-<label>Tracking ID *</label><input name="tracking_id" required placeholder="अपनी Booking Tracking ID डालें">
+<label>Booking Reference Number *</label><input name="booking_code" required placeholder="जैसे KS-261225-A1B2C3">
+<label>बुकिंग वाला मोबाइल नंबर *</label><input name="phone" required inputmode="tel" placeholder="बुकिंग में दिया गया मोबाइल नंबर">
 <button type="submit">बुकिंग स्टेटस देखें</button><div class="status" id="trackingStatus" role="status"></div>
-</form><p class="muted">बुकिंग भेजने के बाद मिली Tracking ID यहाँ डालें। इसे संभालकर रखें।</p></section></div>
+</form><p class="muted">अपना Reference Number और वही मोबाइल नंबर डालें जो बुकिंग करते समय दिया था।</p></section></div>
 <section class="card" style="margin-top:18px"><h2>कारीगर लॉगिन</h2><p class="muted">रजिस्टर्ड कारीगर अपनी प्रोफाइल और Assign हुए काम देखने के लिए लॉगिन करें।</p><a href="worker.html" style="display:block;text-align:center;background:#0d6380;color:white;text-decoration:none;padding:13px 18px;border-radius:9px;font-weight:700">Worker Login खोलें</a></section>
 </main><footer>Kaam Saathi · स्थानीय काम, स्थानीय कारीगर</footer>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
@@ -53,10 +54,13 @@ async function submitForm(form,table,statusId,makePayload){
   const payload=makePayload(values(form));
   if(table==="bookings"){
    const trackingId=crypto.randomUUID();
+   const randomPart=crypto.randomUUID().replace(/-/g,"").slice(0,6).toUpperCase();
+   const bookingCode="KS-"+new Date().toISOString().slice(2,10).replace(/-/g,"")+"-"+randomPart;
    payload.tracking_id=trackingId;
+   payload.booking_code=bookingCode;
    const {error}=await db.from(table).insert(payload);
    if(error)throw error;
-   status.textContent="बुकिंग सफलतापूर्वक जमा हो गई! आपकी Tracking ID: "+trackingId+" — इसे संभालकर रखें।";
+   status.textContent="बुकिंग सफलतापूर्वक जमा हो गई! आपका Booking Reference Number: "+bookingCode+"। इसे लिखकर रखें। इसी नंबर और अपने मोबाइल नंबर से बुकिंग Track करें।";
   }else{
    const {error}=await db.from(table).insert(payload);
    if(error)throw error;
@@ -71,10 +75,12 @@ document.getElementById("worker").addEventListener("submit",e=>{e.preventDefault
 document.getElementById("tracking").addEventListener("submit",async e=>{
  e.preventDefault();
  const form=e.target,status=document.getElementById("trackingStatus"),btn=form.querySelector("button");
- const trackingId=values(form).tracking_id.trim();
+ const formValues=values(form);
+ const bookingCode=formValues.booking_code.trim().toUpperCase();
+ const phone=formValues.phone.trim();
  btn.disabled=true;status.textContent="बुकिंग खोजी जा रही है…";
  try{
-  const {data,error}=await db.rpc("get_booking_tracking",{p_tracking_id:trackingId});
+  const {data,error}=await db.rpc("get_booking_tracking",{p_booking_code:bookingCode,p_phone:phone});
   if(error)throw error;
   const booking=Array.isArray(data)?data[0]:data;
   if(!booking){status.textContent="इस Tracking ID से कोई बुकिंग नहीं मिली। ID दोबारा जाँचें।";return;}
@@ -84,7 +90,7 @@ document.getElementById("tracking").addEventListener("submit",async e=>{
    (booking.assigned_worker_name?"\nकारीगर: "+booking.assigned_worker_name:"\nकारीगर अभी Assign नहीं हुआ")+
    (booking.assigned_worker_skill?"\nहुनर: "+booking.assigned_worker_skill:"")+
    (booking.assigned_worker_rate?"\nफीस: ₹"+booking.assigned_worker_rate:"");
-  const {data:updates,error:updatesError}=await db.rpc("get_customer_booking_notifications",{p_tracking_id:trackingId});
+  const {data:updates,error:updatesError}=await db.rpc("get_customer_booking_notifications",{p_booking_code:bookingCode,p_phone:phone});
   if(updatesError){status.textContent+="\n\nबुकिंग मिल गई है, लेकिन अपडेट अभी लोड नहीं हो पाए। थोड़ी देर बाद फिर देखें।";}
   else{status.textContent+="\n\nबुकिंग अपडेट:\n"+((updates||[]).map(n=>"• "+n.notification_message).join("\n")||"अभी कोई अपडेट नहीं।");}
  }catch(err){status.textContent="स्टेटस नहीं मिल पाया: "+(err.message||"कृपया बाद में प्रयास करें");}
