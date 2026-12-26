@@ -204,6 +204,10 @@ GRANT EXECUTE ON FUNCTION public.get_customer_booking_notifications(uuid) TO ano
 GRANT EXECUTE ON FUNCTION public.get_worker_booking_notifications() TO authenticated;
 
 -- Admin-only notification history. The function checks the signed-in user's admin_users row.
+-- Drop only this function because its OUT/RETURNS TABLE row type changed.
+-- It is recreated immediately below with the current return columns.
+DROP FUNCTION IF EXISTS public.get_admin_booking_notifications();
+
 CREATE OR REPLACE FUNCTION public.get_admin_booking_notifications()
 RETURNS TABLE (
   notification_id bigint,
