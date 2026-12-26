@@ -83,7 +83,7 @@ document.getElementById("tracking").addEventListener("submit",async e=>{
   const {data,error}=await db.rpc("get_booking_tracking",{p_booking_code:bookingCode,p_phone:phone});
   if(error)throw error;
   const booking=Array.isArray(data)?data[0]:data;
-  if(!booking){status.textContent="इस Tracking ID से कोई बुकिंग नहीं मिली। ID दोबारा जाँचें।";return;}
+  if(!booking){status.textContent="इस Booking Reference Number और मोबाइल नंबर से कोई बुकिंग नहीं मिली। दोनों दोबारा जाँचें।";return;}
   status.textContent="बुकिंग मिल गई!\nस्टेटस: "+(booking.booking_status||"अभी अपडेट नहीं")+
    "\nसेवा: "+(booking.service||"-")+"\nइलाका: "+(booking.service_area||"-")+
    "\nसमय: "+(booking.preferred_time||"-")+
