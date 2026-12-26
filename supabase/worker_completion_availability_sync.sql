@@ -13,6 +13,7 @@ SET search_path = public
 AS $function$
 DECLARE
   v_worker_id uuid;
+  v_booking_worker_id uuid;
   v_updated integer;
   v_assignment_updated integer;
 BEGIN
@@ -20,15 +21,27 @@ BEGIN
     RAISE EXCEPTION 'Login required';
   END IF;
 
-  IF p_new_status NOT IN ('In Progress', 'Completed') THEN
+  IF p_new_status IS NULL
+     OR p_new_status NOT IN ('In Progress', 'Completed') THEN
     RAISE EXCEPTION 'Invalid booking status';
+  END IF;
+
+  -- Use the same lock order as admin_assign_worker_to_booking:
+  -- lock the booking first, then the worker, to reduce deadlock risk.
+  SELECT b.assigned_worker_id
+  INTO v_booking_worker_id
+  FROM public.bookings b
+  WHERE b.id = p_booking_id
+  FOR UPDATE;
+
+  IF NOT FOUND OR v_booking_worker_id IS NULL THEN
+    RAISE EXCEPTION 'Booking not found or no worker assigned';
   END IF;
 
   SELECT w.id
   INTO v_worker_id
   FROM public.workers w
-  JOIN public.bookings b ON b.assigned_worker_id = w.id
-  WHERE b.id = p_booking_id
+  WHERE w.id = v_booking_worker_id
     AND w.auth_user_id = auth.uid()
     AND w.status = 'Approved'
   FOR UPDATE OF w;
