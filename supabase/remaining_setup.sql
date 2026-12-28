@@ -1,3 +1,8 @@
+-- LEGACY / DO NOT RUN on the current Kaam Saathi database.
+-- This older migration is superseded by the verified current RPC migrations.
+-- Re-running it can restore outdated function signatures, permissions, or logic.
+-- Retained for historical reference only.
+
 -- KAAM SAATHI: REMAINING DATABASE SETUP
 -- Tracking SQL is already installed. This installs worker Auth mapping and status updates,
 -- booking notifications, and customer/worker/admin notification read functions.
