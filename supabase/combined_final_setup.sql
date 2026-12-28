@@ -690,6 +690,7 @@ BEGIN
     RAISE EXCEPTION 'Invalid Admin booking status';
   END IF;
 
+  -- Lock order: booking first, then worker (same order as other booking RPCs).
   SELECT b.assigned_worker_id, b.status
   INTO v_worker_id, v_current_status
   FROM public.bookings b
@@ -708,9 +709,37 @@ BEGIN
     PERFORM 1 FROM public.workers w WHERE w.id = v_worker_id FOR UPDATE;
   END IF;
 
-  UPDATE public.bookings SET status = p_new_status WHERE id = p_booking_id;
+  -- Rejecting an assigned booking must cancel its active assignment and
+  -- clear assigned_worker_id so the worker can become Available again.
+  IF p_new_status = 'Rejected' AND v_worker_id IS NOT NULL THEN
+    UPDATE public.booking_assignments
+    SET assignment_status = 'Cancelled'
+    WHERE booking_id = p_booking_id
+      AND worker_id = v_worker_id
+      AND assignment_status = 'Assigned';
+
+    GET DIAGNOSTICS v_assignment_updated = ROW_COUNT;
+
+    -- Normally the assignment trigger refreshes availability. If an older
+    -- booking has no matching active assignment row, refresh explicitly.
+    IF v_assignment_updated = 0 THEN
+      PERFORM public.refresh_worker_availability(v_worker_id);
+    END IF;
+
+    UPDATE public.bookings
+    SET status = 'Rejected',
+        assigned_worker_id = NULL
+    WHERE id = p_booking_id;
+  ELSE
+    UPDATE public.bookings
+    SET status = p_new_status
+    WHERE id = p_booking_id;
+  END IF;
+
   GET DIAGNOSTICS v_updated = ROW_COUNT;
-  IF v_updated <> 1 THEN RETURN false; END IF;
+  IF v_updated <> 1 THEN
+    RETURN false;
+  END IF;
 
   IF p_new_status = 'Completed' AND v_worker_id IS NOT NULL THEN
     UPDATE public.booking_assignments
@@ -718,6 +747,7 @@ BEGIN
     WHERE booking_id = p_booking_id
       AND worker_id = v_worker_id
       AND assignment_status = 'Assigned';
+
     GET DIAGNOSTICS v_assignment_updated = ROW_COUNT;
     IF v_assignment_updated <> 1 THEN
       RAISE EXCEPTION 'Active assignment record not found; verify the booking assignment';
