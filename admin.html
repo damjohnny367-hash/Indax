@@ -86,7 +86,8 @@ function renderBookings(){
  });
  $("bookings").innerHTML=filtered.map(x=>{
   const assigned=workerById[x.assigned_worker_id];
-  const options="<option value=\"\">कारीगर चुनें</option>"+eligible.map(k=>"<option value=\""+safe(k.id)+"\" "+(x.assigned_worker_id===k.id?"selected":"")+">"+safe(k.name)+" · "+safe(k.skill)+" · ₹"+safe(k.rate)+"</option>").join("");
+  const bookingWorkers=workerRows.filter(k=>k.status==="Approved"&&(k.availability==="Available"||k.id===x.assigned_worker_id));
+  const options="<option value=\"\">कारीगर चुनें</option>"+bookingWorkers.map(k=>"<option value=\""+safe(k.id)+"\" "+(x.assigned_worker_id===k.id?"selected":"")+">"+safe(k.name)+" · "+safe(k.skill)+" · ₹"+safe(k.rate)+(k.id===x.assigned_worker_id?" · मौजूदा कारीगर":"")+"</option>").join("");
   const terminal=x.status==="Completed"||x.status==="Rejected";
   const canComplete=!!x.assigned_worker_id&&(x.status==="Assigned"||x.status==="In Progress");
   const actions=terminal
