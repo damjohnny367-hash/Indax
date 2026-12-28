@@ -1,3 +1,8 @@
+-- LEGACY / DO NOT RUN on the current Kaam Saathi database.
+-- This older migration is superseded by the verified current RPC migrations.
+-- Re-running it can restore outdated function signatures, permissions, or logic.
+-- Retained for historical reference only.
+
 -- Kaam Saathi: Admin notifications RPC fix
 -- Apply this SQL in the Supabase SQL Editor while logged in as project owner.
 -- The RPC itself still requires an authenticated Admin session when called by the website.
