@@ -1,3 +1,8 @@
+-- LEGACY / DO NOT RUN on the current Kaam Saathi database.
+-- This older migration is superseded by the verified current RPC migrations.
+-- Re-running it can restore outdated function signatures, permissions, or logic.
+-- Retained for historical reference only.
+
 -- KAAM SAATHI: cancel worker assignment when Admin rejects a booking
 -- Run this small migration in Supabase SQL Editor. No data is deleted.
 -- Replaces only the Admin booking-status RPC.
