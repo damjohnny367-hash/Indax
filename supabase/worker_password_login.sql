@@ -1,3 +1,8 @@
+-- LEGACY / DO NOT RUN on the current Kaam Saathi database.
+-- This older migration is superseded by the verified current RPC migrations.
+-- Re-running it can restore outdated function signatures, permissions, or logic.
+-- Retained for historical reference only.
+
 -- Kaam Saathi: password-based worker login without SMS OTP.
 -- Run after enabling Supabase Email provider. Do NOT enable Phone provider.
 -- Admin creates each worker Auth user manually, then links auth_user_id to workers.id.
