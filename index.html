@@ -53,13 +53,16 @@ async function submitForm(form,table,statusId,makePayload){
  try{
   const payload=makePayload(values(form));
   if(table==="bookings"){
-   const trackingId=crypto.randomUUID();
-   const randomPart=crypto.randomUUID().replace(/-/g,"").slice(0,6).toUpperCase();
-   const bookingCode="KS-"+new Date().toISOString().slice(2,10).replace(/-/g,"")+"-"+randomPart;
-   payload.tracking_id=trackingId;
-   payload.booking_code=bookingCode;
-   const {error}=await db.from(table).insert(payload);
+   const {data:bookingCode,error}=await db.rpc("create_customer_booking",{
+    p_customer_name:payload.customer_name,
+    p_phone:payload.phone,
+    p_service:payload.service,
+    p_area:payload.area,
+    p_preferred_time:payload.preferred_time||null,
+    p_details:payload.details||null
+   });
    if(error)throw error;
+   if(!bookingCode)throw new Error("Booking Reference Number नहीं मिला।");
    status.textContent="बुकिंग सफलतापूर्वक जमा हो गई! आपका Booking Reference Number: "+bookingCode+"। इसे लिखकर रखें। इसी नंबर और अपने मोबाइल नंबर से बुकिंग Track करें।";
   }else{
    const {error}=await db.from(table).insert(payload);
