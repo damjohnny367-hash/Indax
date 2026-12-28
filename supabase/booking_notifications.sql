@@ -1,3 +1,8 @@
+-- LEGACY / DO NOT RUN on the current Kaam Saathi database.
+-- This older migration is superseded by the verified current RPC migrations.
+-- Re-running it can restore outdated function signatures, permissions, or logic.
+-- Retained for historical reference only.
+
 -- Kaam Saathi: in-app booking notifications (no SMS provider required).
 -- Customers read updates with their private tracking UUID.
 -- Workers read updates only for bookings assigned to their linked Auth user.
