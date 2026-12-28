@@ -1,3 +1,14 @@
+-- ============================================================================
+-- OBSOLETE LEGACY SCRIPT — DO NOT RUN.
+-- The current application uses human-readable Booking Reference + mobile
+-- verification, create_customer_booking(), and the current worker RPCs.
+-- This file contains old UUID-only tracking functions and older worker status
+-- logic. Running it can recreate insecure/obsolete RPC overloads or permissions.
+-- Current Supabase project already has combined_final_setup.sql and subsequent
+-- focused migrations installed. Use security_diagnostics.sql for read-only checks.
+-- This file is retained for historical reference only.
+-- ============================================================================
+
 -- KAAM SAATHI: CONSOLIDATED DATABASE SETUP
 -- For final release preparation only. Review before running.
 -- This script is designed to be re-runnable on the current schema.
