@@ -716,7 +716,7 @@ BEGIN
     RAISE EXCEPTION 'Invalid Admin booking status';
   END IF;
 
-  -- Lock order: booking first, then worker (same order as other booking RPCs).
+  -- Lock order: booking first, then worker.
   SELECT b.assigned_worker_id, b.status
   INTO v_worker_id, v_current_status
   FROM public.bookings b
@@ -727,16 +727,22 @@ BEGIN
     RAISE EXCEPTION 'Booking not found';
   END IF;
 
-  IF v_current_status = 'Completed' AND p_new_status <> 'Completed' THEN
-    RAISE EXCEPTION 'Completed booking cannot be reopened by this action';
+  -- Repeating the current status is a harmless no-op.
+  IF v_current_status = p_new_status THEN
+    RETURN true;
+  END IF;
+
+  -- Rejected and Completed are terminal states.
+  IF v_current_status IN ('Rejected', 'Completed') THEN
+    RAISE EXCEPTION 'Rejected or Completed booking cannot be reopened or changed';
   END IF;
 
   IF v_worker_id IS NOT NULL THEN
     PERFORM 1 FROM public.workers w WHERE w.id = v_worker_id FOR UPDATE;
   END IF;
 
-  -- Rejecting an assigned booking must cancel its active assignment and
-  -- clear assigned_worker_id so the worker can become Available again.
+  -- Rejecting an assigned booking cancels its active assignment and
+  -- clears assigned_worker_id so worker availability can be refreshed.
   IF p_new_status = 'Rejected' AND v_worker_id IS NOT NULL THEN
     UPDATE public.booking_assignments
     SET assignment_status = 'Cancelled'
@@ -746,8 +752,6 @@ BEGIN
 
     GET DIAGNOSTICS v_assignment_updated = ROW_COUNT;
 
-    -- Normally the assignment trigger refreshes availability. If an older
-    -- booking has no matching active assignment row, refresh explicitly.
     IF v_assignment_updated = 0 THEN
       PERFORM public.refresh_worker_availability(v_worker_id);
     END IF;
@@ -786,8 +790,6 @@ $function$;
 
 REVOKE ALL ON FUNCTION public.admin_update_booking_status(uuid, text) FROM PUBLIC, anon;
 GRANT EXECUTE ON FUNCTION public.admin_update_booking_status(uuid, text) TO authenticated;
-
-
 
 
 -- SECTION 7: Secure Worker assigned bookings with booking-specific rate
