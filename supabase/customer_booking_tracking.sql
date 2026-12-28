@@ -66,9 +66,18 @@ AS $$
     b.created_at,
     w.name::text,
     w.skill::text,
-    w.rate::text
+    COALESCE(a.assigned_rate, w.rate)::text
   FROM public.bookings AS b
   LEFT JOIN public.workers AS w ON w.id = b.assigned_worker_id
+  LEFT JOIN LATERAL (
+    SELECT ba.assigned_rate
+    FROM public.booking_assignments AS ba
+    WHERE ba.booking_id = b.id
+      AND ba.worker_id = w.id
+      AND ba.assignment_status IN ('Assigned', 'Completed')
+    ORDER BY ba.assigned_at DESC
+    LIMIT 1
+  ) AS a ON true
   WHERE upper(b.booking_code) = upper(btrim(p_booking_code))
     AND right(regexp_replace(coalesce(b.phone, ''), '[^0-9]', '', 'g'), 10)
         = right(regexp_replace(coalesce(p_phone, ''), '[^0-9]', '', 'g'), 10)
