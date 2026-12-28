@@ -662,6 +662,245 @@ ORDER BY routine_name, specific_name;
 
 
 
+-- SECTION 6A: Customer booking creation with DB-generated reference
+-- Kaam Saathi: create customer bookings and return the database-generated reference.
+-- Run in Supabase SQL Editor before the final website deployment.
+
+CREATE OR REPLACE FUNCTION public.create_customer_booking(
+  p_customer_name text,
+  p_phone text,
+  p_service text,
+  p_area text,
+  p_preferred_time text DEFAULT NULL,
+  p_details text DEFAULT NULL
+)
+RETURNS text
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = public
+AS $function$
+DECLARE
+  v_booking_code text;
+BEGIN
+  IF nullif(btrim(p_customer_name), '') IS NULL
+     OR length(btrim(p_customer_name)) > 100 THEN
+    RAISE EXCEPTION 'Please enter a valid customer name';
+  END IF;
+  IF nullif(btrim(p_phone), '') IS NULL
+     OR length(btrim(p_phone)) > 15
+     OR btrim(p_phone) !~ '^[0-9+ -]{10,15}
+-- Completing an assigned booking updates its assignment row too, which invokes
+-- the existing worker availability synchronization trigger.
+CREATE OR REPLACE FUNCTION public.admin_update_booking_status(
+  p_booking_id uuid,
+  p_new_status text
+)
+RETURNS boolean
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = public
+AS $function$
+DECLARE
+  v_worker_id uuid;
+  v_current_status text;
+  v_updated integer;
+  v_assignment_updated integer;
+BEGIN
+  IF auth.uid() IS NULL OR NOT EXISTS (
+    SELECT 1 FROM public.admin_users a WHERE a.user_id = auth.uid()
+  ) THEN
+    RAISE EXCEPTION 'Admin access required';
+  END IF;
+
+  IF p_new_status IS NULL OR p_new_status NOT IN ('Accepted', 'Rejected', 'Completed') THEN
+    RAISE EXCEPTION 'Invalid Admin booking status';
+  END IF;
+
+  -- Lock order: booking first, then worker (same order as other booking RPCs).
+  SELECT b.assigned_worker_id, b.status
+  INTO v_worker_id, v_current_status
+  FROM public.bookings b
+  WHERE b.id = p_booking_id
+  FOR UPDATE;
+
+  IF NOT FOUND THEN
+    RAISE EXCEPTION 'Booking not found';
+  END IF;
+
+  IF v_current_status = 'Completed' AND p_new_status <> 'Completed' THEN
+    RAISE EXCEPTION 'Completed booking cannot be reopened by this action';
+  END IF;
+
+  IF v_worker_id IS NOT NULL THEN
+    PERFORM 1 FROM public.workers w WHERE w.id = v_worker_id FOR UPDATE;
+  END IF;
+
+  -- Rejecting an assigned booking must cancel its active assignment and
+  -- clear assigned_worker_id so the worker can become Available again.
+  IF p_new_status = 'Rejected' AND v_worker_id IS NOT NULL THEN
+    UPDATE public.booking_assignments
+    SET assignment_status = 'Cancelled'
+    WHERE booking_id = p_booking_id
+      AND worker_id = v_worker_id
+      AND assignment_status = 'Assigned';
+
+    GET DIAGNOSTICS v_assignment_updated = ROW_COUNT;
+
+    -- Normally the assignment trigger refreshes availability. If an older
+    -- booking has no matching active assignment row, refresh explicitly.
+    IF v_assignment_updated = 0 THEN
+      PERFORM public.refresh_worker_availability(v_worker_id);
+    END IF;
+
+    UPDATE public.bookings
+    SET status = 'Rejected',
+        assigned_worker_id = NULL
+    WHERE id = p_booking_id;
+  ELSE
+    UPDATE public.bookings
+    SET status = p_new_status
+    WHERE id = p_booking_id;
+  END IF;
+
+  GET DIAGNOSTICS v_updated = ROW_COUNT;
+  IF v_updated <> 1 THEN
+    RETURN false;
+  END IF;
+
+  IF p_new_status = 'Completed' AND v_worker_id IS NOT NULL THEN
+    UPDATE public.booking_assignments
+    SET assignment_status = 'Completed'
+    WHERE booking_id = p_booking_id
+      AND worker_id = v_worker_id
+      AND assignment_status = 'Assigned';
+
+    GET DIAGNOSTICS v_assignment_updated = ROW_COUNT;
+    IF v_assignment_updated <> 1 THEN
+      RAISE EXCEPTION 'Active assignment record not found; verify the booking assignment';
+    END IF;
+  END IF;
+
+  RETURN true;
+END;
+$function$;
+
+REVOKE ALL ON FUNCTION public.admin_update_booking_status(uuid, text) FROM PUBLIC, anon;
+GRANT EXECUTE ON FUNCTION public.admin_update_booking_status(uuid, text) TO authenticated;
+
+
+
+
+-- SECTION 7: Secure Worker assigned bookings with booking-specific rate
+-- KAAM SAATHI: secure Worker assigned-bookings RPC with booking-specific rate
+-- Returns only bookings assigned to the authenticated, approved worker.
+-- The assigned rate comes from booking_assignments, with workers.rate as fallback.
+
+CREATE OR REPLACE FUNCTION public.get_worker_assigned_bookings()
+RETURNS TABLE (
+  id uuid,
+  created_at timestamptz,
+  customer_name text,
+  phone text,
+  service text,
+  area text,
+  preferred_time text,
+  details text,
+  status text,
+  assigned_rate text
+)
+LANGUAGE sql
+STABLE
+SECURITY DEFINER
+SET search_path = public
+AS $function$
+  SELECT
+    b.id,
+    b.created_at,
+    b.customer_name,
+    b.phone,
+    b.service,
+    b.area,
+    b.preferred_time,
+    b.details,
+    b.status::text,
+    COALESCE(a.assigned_rate, w.rate)::text AS assigned_rate
+  FROM public.bookings b
+  JOIN public.workers w
+    ON w.id = b.assigned_worker_id
+  LEFT JOIN LATERAL (
+    SELECT ba.assigned_rate
+    FROM public.booking_assignments ba
+    WHERE ba.booking_id = b.id
+      AND ba.worker_id = w.id
+      AND ba.assignment_status IN ('Assigned', 'Completed')
+    ORDER BY ba.assigned_at DESC
+    LIMIT 1
+  ) a ON true
+  WHERE auth.uid() IS NOT NULL
+    AND w.auth_user_id = auth.uid()
+    AND w.status = 'Approved'
+  ORDER BY b.created_at DESC
+  LIMIT 100;
+$function$;
+
+REVOKE ALL ON FUNCTION public.get_worker_assigned_bookings()
+FROM PUBLIC, anon;
+GRANT EXECUTE ON FUNCTION public.get_worker_assigned_bookings()
+TO authenticated;
+
+SELECT
+  p.oid::regprocedure AS function_signature,
+  p.prosecdef AS security_definer,
+  p.proacl AS permissions
+FROM pg_proc p
+JOIN pg_namespace n ON n.oid = p.pronamespace
+WHERE n.nspname = 'public'
+  AND p.proname = 'get_worker_assigned_bookings';
+
+-- FINAL COMBINED VERIFICATION
+SELECT routine_name, specific_name
+FROM information_schema.routines
+WHERE routine_schema = 'public'
+  AND routine_name IN (
+    'admin_assign_worker_to_booking',
+    'worker_update_booking_status',
+    'get_booking_tracking',
+    'get_customer_booking_notifications',
+    'get_worker_booking_notifications',
+    'get_admin_booking_notifications'
+  )
+ORDER BY routine_name, specific_name;
+ THEN
+    RAISE EXCEPTION 'Please enter a valid mobile number';
+  END IF;
+  IF nullif(btrim(p_service), '') IS NULL
+     OR nullif(btrim(p_area), '') IS NULL THEN
+    RAISE EXCEPTION 'Service and area are required';
+  END IF;
+
+  INSERT INTO public.bookings (
+    customer_name, phone, service, area, preferred_time, details
+  )
+  VALUES (
+    btrim(p_customer_name), btrim(p_phone), btrim(p_service), btrim(p_area),
+    nullif(btrim(p_preferred_time), ''), nullif(btrim(p_details), '')
+  )
+  RETURNING booking_code INTO v_booking_code;
+
+  RETURN v_booking_code;
+END;
+$function$;
+
+REVOKE ALL ON FUNCTION public.create_customer_booking(text, text, text, text, text, text)
+FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION public.create_customer_booking(text, text, text, text, text, text)
+TO anon, authenticated;
+
+SELECT p.proname AS function_name, p.prosecdef AS security_definer, p.proacl AS permissions
+FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace
+WHERE n.nspname = 'public' AND p.proname = 'create_customer_booking';
+
+
 -- SECTION 6: Secure Admin booking status updates
 -- Completing an assigned booking updates its assignment row too, which invokes
 -- the existing worker availability synchronization trigger.
