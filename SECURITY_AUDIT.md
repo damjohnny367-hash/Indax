@@ -1,36 +1,37 @@
-# Kaam Saathi — Security Audit (2026-12-24)
+# Kaam Saathi — Security Audit (updated 2026-12-28)
 
 ## Scope
-Static review of the Development Branch frontend and SQL files. The live Supabase database was not queried or changed during this review.
+Static review of the development branch plus the Supabase diagnostic results supplied during this project. The live Supabase database was not queried directly by this audit. Database state is confirmed only to the extent of the SQL results shared by the project owner.
 
 ## Frontend findings
-- Customer and worker forms use the Supabase publishable key; no service-role key is present in browser code.
-- Customer booking creates a UUID tracking token and displays it after successful insertion.
-- Customer tracking reads a limited field set through `get_booking_tracking`; phone and customer details are not returned.
+- Customer and worker forms use the Supabase public/publishable key; no service-role key is present in browser code.
+- Customer booking calls `create_customer_booking`; the database generates and returns a human-readable Booking Reference Number.
+- Customer tracking and notification lookup require both the Booking Reference Number and registered mobile number.
 - Worker login uses Supabase Email + Password Auth with a synthetic email derived from the last 10 digits of the worker's phone number. No SMS OTP provider is required.
-- Worker dashboard loads a worker profile by `auth_user_id` and checks that the profile is Approved.
-- Admin dashboard checks `admin_users` in the browser, but this check is only a UI gate. Database RLS must remain the real authorization boundary.
-- `/admin` rewrites to `/admin.html`; `admin/index.html` is synchronized with the main admin page to avoid stale alternate content.
+- Worker dashboard loads the worker profile by `auth_user_id`, checks Approved status, and reads assigned work through `get_worker_assigned_bookings`.
+- Admin dashboard checks `admin_users` in the browser, but this is only a UI gate. Database RLS and admin-only RPC checks are the authorization boundary.
+- `/admin` rewrites to `/admin.html`; `admin/index.html` is present as an alternate route copy and must remain synchronized.
 
-## SQL files on the Development Branch
-- `customer_booking_tracking.sql`: tracking UUID and limited public tracking RPC.
-- `worker_password_login.sql`: Auth-user mapping, worker SELECT policies, worker status RPC and worker notifications authorization.
-- `booking_notifications.sql`: notification table, triggers and customer/worker/admin notification RPCs.
-- `public_registration_security.sql`: restricts public booking inserts to Pending/unassigned and worker registrations to Pending/Unavailable with no Auth-user link.
-- `worker_booking_status.sql` and `worker_login_security.sql`: explicitly marked deprecated; do not run them.
+## Database findings reported during project testing
+- RLS was reported enabled on all eight application tables: `admin_notifications`, `admin_users`, `booking_assignments`, `booking_notifications`, `booking_status_history`, `bookings`, `customer_reviews`, and `workers`.
+- Reported public table privileges are limited to INSERT on `bookings` and `workers`; RLS policies further constrain those inserts.
+- Reported policies restrict admin reads/updates and allow workers to read their own profile and assigned bookings when Approved.
+- The old UUID-only overloads `get_booking_tracking(uuid)` and `get_customer_booking_notifications(uuid)` were dropped. The current text/text functions require Booking Reference Number and mobile number.
+- The reported RPC permission audit showed the intended client access: customer booking creation and customer tracking/notification lookups are executable by anon/authenticated; admin/worker RPCs are authenticated-only; PUBLIC execute was false for all checked RPCs.
+- These findings are based on results supplied in chat, not an independent live database connection. Re-run read-only diagnostics before release if the database has changed.
 
-## Important deployment gate
-The database has not been verified as part of this static review. Before public launch, confirm in Supabase that:
-1. The current public INSERT policies are the hardened versions from `public_registration_security.sql`.
-2. No additional permissive INSERT policies bypass those checks.
-3. Only admins can read/update bookings and worker records, except workers can read their own profile and assigned bookings.
-4. `admin_users` cannot be modified by ordinary users.
-5. The required RPCs exist and have the intended grants.
+## Current database files — do not confuse legacy and current scripts
+- `supabase/combined_final_setup.sql`: current combined setup reference, already run in the current Supabase project.
+- `supabase/create_customer_booking_rpc.sql`, `supabase/worker_assigned_bookings_rpc.sql`, `supabase/admin_booking_terminal_status_guard.sql`, `supabase/admin_reject_assignment_cleanup.sql`, and other focused migration files: use only when the relevant change is specifically needed and after checking current database state.
+- `supabase/security_diagnostics.sql`: read-only diagnostics.
+- `supabase/final_database_setup.sql`: OBSOLETE — DO NOT RUN. It contains legacy UUID-only tracking functions and older worker status handling and does not represent the current database/frontend contract.
+- `supabase/worker_booking_status.sql` and `supabase/worker_login_security.sql`: deprecated; do not run.
 
-Do not deploy until the database checks and end-to-end tests pass.
+## Remaining release gates
+1. Complete an end-to-end Admin assignment test on the final deployed code.
+2. Complete worker login, assigned booking visibility, booking-specific rate, In Progress and Completed tests.
+3. Verify completion changes the assignment row to Completed and worker availability returns to Available.
+4. Confirm customer tracking still works after assignment and status updates.
+5. Confirm no platform fee/commission has been introduced.
+6. Keep the current single-final-deployment plan. Do not deploy intermediate changes.
 
-## Consolidated database setup
-- `supabase/final_database_setup.sql` now combines assignment support, customer tracking, worker password-login mapping, notification/status functions, and public INSERT hardening in one ordered script.
-- The script does not create Auth users or modify admin membership.
-- It is committed on the Development Branch only. It has not been executed against the live Supabase database.
-- Before execution, run the read-only diagnostics and review current policies. After execution, review all returned policy rows and verify admin-only read/update policies remain correct.
