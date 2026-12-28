@@ -1,3 +1,9 @@
+-- OBSOLETE / DO NOT RUN.
+-- This historical combined script has stale UUID notification RPCs and a malformed
+-- customer-booking function section. It is retained for audit history only.
+-- The current live database has already been configured through the verified,
+-- individually applied migrations. Do not execute this file or use it for a fresh setup.
+
 -- KAAM SAATHI — COMBINED FINAL DATABASE SETUP
 -- Review the complete script before running it in Supabase SQL Editor.
 -- Run order: base worker/notification setup, secure admin assignment, availability guard,
