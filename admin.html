@@ -88,10 +88,11 @@ function renderBookings(){
   const assigned=workerById[x.assigned_worker_id];
   const options="<option value=\"\">कारीगर चुनें</option>"+eligible.map(k=>"<option value=\""+safe(k.id)+"\" "+(x.assigned_worker_id===k.id?"selected":"")+">"+safe(k.name)+" · "+safe(k.skill)+" · ₹"+safe(k.rate)+"</option>").join("");
   const terminal=x.status==="Completed"||x.status==="Rejected";
+  const canComplete=!!x.assigned_worker_id&&(x.status==="Assigned"||x.status==="In Progress");
   const actions=terminal
    ? "<small>यह बुकिंग बंद है।</small>"
    : "<button onclick=\"updateRow('bookings','"+safe(x.id)+"','status','Accepted')\">Accept</button>"
-    +"<button onclick=\"updateRow('bookings','"+safe(x.id)+"','status','Completed')\">Complete</button>"
+    +(canComplete?"<button onclick=\"updateRow('bookings','"+safe(x.id)+"','status','Completed')\">Complete</button>":"")
     +"<button class=\"secondary\" onclick=\"updateRow('bookings','"+safe(x.id)+"','status','Rejected')\">Reject</button>"
     +"<br><select id=\"assign-"+safe(x.id)+"\">"+options+"</select>"
     +"<button onclick=\"assignWorker('"+safe(x.id)+"')\">कारीगर सौंपें</button>";
