@@ -61,7 +61,7 @@ function renderWorkers(){
   const accountButton=x.status==="Approved"&&!x.auth_user_id ? '<button onclick="createWorkerAccount(\''+safe(x.id)+'\')">Login Password सेट करें</button>' : (x.auth_user_id ? '<small>Login तैयार</small>' : "");
   const approve=x.status==="Approved" ? "" : '<button onclick="updateRow(\'workers\',\''+safe(x.id)+'\',\'status\',\'Approved\')">Approve</button>';
   const reject=x.status==="Rejected" ? "" : '<button class="secondary" onclick="updateRow(\'workers\',\''+safe(x.id)+'\',\'status\',\'Rejected\')">Reject</button>';
-  const availabilityButton=x.availability==="Available" ? '<button class="secondary" onclick="updateRow(\'workers\',\''+safe(x.id)+'\',\'availability\',\'Unavailable\')">Unavailable करें</button>' : '<button onclick="updateRow(\'workers\',\''+safe(x.id)+'\',\'availability\',\'Available\')">Available करें</button>';
+  const availabilityButton=x.status!=="Approved" ? "" : (x.availability==="Available" ? '<button class="secondary" onclick="updateRow(\\'workers\\',\\''+safe(x.id)+'\\',\\'availability\\',\\'Unavailable\\')">Unavailable करें</button>' : '<button onclick="updateRow(\\'workers\\',\\''+safe(x.id)+'\\',\\'availability\\',\\'Available\\')">Available करें</button>');
   return "<tr><td>"+safe(x.name)+"<br>"+safe(x.phone)+"</td><td>"+safe(x.skill)+"</td><td>"+safe(x.experience)+"</td><td>"+safe(x.service_area)+"</td><td>₹"+safe(x.rate)+"</td><td>"+safe(x.status||"Pending")+" / "+safe(x.availability||"—")+"</td><td>"+approve+reject+availabilityButton+accountButton+"</td></tr>";
  }).join("")||"<tr><td colspan='7'>इस खोज / filter में कोई कारीगर नहीं।</td></tr>";
 }
@@ -80,7 +80,9 @@ function renderBookings(){
  $("bookings").innerHTML=filtered.map(x=>{
   const assigned=workerById[x.assigned_worker_id];
   const options='<option value="">कारीगर चुनें</option>'+eligible.map(k=>'<option value="'+safe(k.id)+'" '+(x.assigned_worker_id===k.id?'selected':'')+'>'+safe(k.name)+' · '+safe(k.skill)+' · ₹'+safe(k.rate)+'</option>').join("");
-  return "<tr><td>"+safe(x.customer_name)+"<br>"+safe(x.phone)+"</td><td>"+safe(x.service)+"</td><td>"+safe(x.area)+"</td><td>"+safe(x.preferred_time)+"<br>"+safe(x.details)+"<br><small>Booking Reference: "+safe(x.booking_code)+"</small></td><td>"+safe(x.status||"Pending")+"<br><small>कारीगर: "+safe(assigned?assigned.name:"अभी तय नहीं")+"</small></td><td><button onclick=\"updateRow('bookings','"+safe(x.id)+"','status','Accepted')\">Accept</button><button onclick=\"updateRow('bookings','"+safe(x.id)+"','status','Completed')\">Complete</button><button class=\"secondary\" onclick=\"updateRow('bookings','"+safe(x.id)+"','status','Rejected')\">Reject</button><br><select id=\"assign-"+safe(x.id)+"\">"+options+"</select><button onclick=\"assignWorker('"+safe(x.id)+"')\">कारीगर सौंपें</button></td></tr>";
+  const terminal=x.status==="Completed"||x.status==="Rejected";
+  const actions=terminal ? "<small>यह बुकिंग बंद है।</small>" : "<button onclick=\\\"updateRow('bookings','"+safe(x.id)+"','status','Accepted')\\\">Accept</button><button onclick=\\\"updateRow('bookings','"+safe(x.id)+"','status','Completed')\\\">Complete</button><button class=\\\"secondary\\\" onclick=\\\"updateRow('bookings','"+safe(x.id)+"','status','Rejected')\\\">Reject</button><br><select id=\\\"assign-"+safe(x.id)+"\\\">"+options+"</select><button onclick=\\\"assignWorker('"+safe(x.id)+"')\\\">कारीगर सौंपें</button>";
+  return "<tr><td>"+safe(x.customer_name)+"<br>"+safe(x.phone)+"</td><td>"+safe(x.service)+"</td><td>"+safe(x.area)+"</td><td>"+safe(x.preferred_time)+"<br>"+safe(x.details)+"<br><small>Booking Reference: "+safe(x.booking_code)+"</small></td><td>"+safe(x.status||"Pending")+"<br><small>कारीगर: "+safe(assigned?assigned.name:"अभी तय नहीं")+"</small></td><td>"+actions+"</td></tr>";
  }).join("")||"<tr><td colspan='6'>इस खोज / filter में कोई बुकिंग नहीं।</td></tr>";
 }
 
