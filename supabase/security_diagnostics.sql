@@ -8,7 +8,7 @@ SELECT n.nspname AS schema_name, c.relname AS table_name,
 FROM pg_class c
 JOIN pg_namespace n ON n.oid = c.relnamespace
 WHERE n.nspname = 'public'
-  AND c.relname IN ('bookings','workers','admin_users','booking_notifications')
+  AND c.relname IN ('bookings','workers','admin_users','booking_notifications','booking_assignments')
   AND c.relkind = 'r'
 ORDER BY c.relname;
 
@@ -56,7 +56,11 @@ WHERE n.nspname = 'public'
     'get_customer_booking_notifications',
     'get_worker_booking_notifications',
     'get_admin_booking_notifications',
-    'worker_update_booking_status'
+    'worker_update_booking_status',
+    'admin_assign_worker_to_booking',
+    'admin_update_booking_status',
+    'get_worker_assigned_bookings',
+    'create_customer_booking'
   )
 ORDER BY p.proname;
 
