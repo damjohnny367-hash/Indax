@@ -3,13 +3,14 @@
 Run code review and database checks on the development branch/current Supabase project. Do not deploy during preparation. The current live Netlify site may not contain the latest branch code.
 
 ## Database checks
-- [x] RLS enabled on all eight application tables (verified from results supplied by project owner).
+- [x] RLS enabled on the reviewed application tables (verified from results supplied by project owner).
 - [x] Public INSERT policies constrain new bookings to Pending/unassigned and new workers to Pending/Unavailable with no Auth-user link (verified from shared policy results).
 - [x] Admin-only read/update policies and worker own-profile/assigned-booking SELECT policies reviewed.
 - [x] Customer tracking requires both Booking Reference Number and registered mobile number.
-- [x] Legacy UUID-only customer tracking/notification RPC overloads removed.
+- [x] Legacy UUID-based tracking/notification overloads retained for compatibility; text/text reference-number overloads are used by the current website.
 - [x] RPC execute permissions checked: customer creation/tracking functions are anon/authenticated; admin/worker functions authenticated-only; PUBLIC execute false.
 - [x] Customer booking creation, tracking lookup and booking-created notification tested successfully in Supabase.
+- [ ] Apply `supabase/customer_input_tracking_hardening.sql` once before final release; it adds server-side length checks and rejects invalid/empty tracking inputs.
 - [ ] Re-run read-only `supabase/security_diagnostics.sql` immediately before final release and review any changed results.
 
 ## Customer flow
@@ -19,6 +20,7 @@ Run code review and database checks on the development branch/current Supabase p
 - [ ] Test customer tracking in the final deployed website.
 - [ ] Confirm tracking shows no private phone/customer details.
 - [ ] Test invalid reference/mobile combination and confirm a clear not-found result.
+- [ ] Test empty/invalid tracking inputs after applying the hardening migration.
 
 ## Worker flow
 - [x] Worker dashboard code uses authenticated worker profile lookup and Approved status check.
