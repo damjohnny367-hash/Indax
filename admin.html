@@ -97,7 +97,7 @@ function renderBookings(){
     +"<button class=\"secondary\" onclick=\"updateRow('bookings','"+safe(x.id)+"','status','Rejected')\">Reject</button>"
     +"<br><select id=\"assign-"+safe(x.id)+"\">"+options+"</select>"
     +"<button onclick=\"assignWorker('"+safe(x.id)+"')\">कारीगर सौंपें</button>";
-  return "<tr><td>"+safe(x.customer_name)+"<br>"+safe(x.phone)+"</td><td>"+safe(x.service)+"</td><td>"+safe(x.area)+"</td><td>"+safe(x.preferred_time)+"<br>"+safe(x.details)+"<br><small>Booking Reference: "+safe(x.booking_code)+"</small></td><td>"+safe(x.status||"Pending")+"<br><small>कारीगर: "+safe(assigned?assigned.name:"अभी तय नहीं")+"</small></td><td>"+actions+"</td></tr>";
+  return "<tr><td>"+safe(x.customer_name)+"<br>"+safe(x.phone)+"</td><td>"+safe(x.service)+"</td><td>"+safe(x.area)+"<br>"+safe(x.full_address)+"<br>Landmark: "+safe(x.landmark)+"<br>PIN: "+safe(x.pincode)+"</td><td>"+safe(x.booking_date||x.preferred_time)+" · "+safe(x.booking_time)+"<br>"+safe(x.details)+"<br><small>Booking Reference: "+safe(x.booking_code)+"</small></td><td>"+safe(x.status||"Pending")+"<br><small>कारीगर: "+safe(assigned?assigned.name:"अभी तय नहीं")+"</small></td><td>"+actions+"</td></tr>";
  }).join("")||"<tr><td colspan='6'>इस खोज / filter में कोई बुकिंग नहीं।</td></tr>";
 }
 
