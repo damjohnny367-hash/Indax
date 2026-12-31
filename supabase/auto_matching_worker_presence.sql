@@ -72,6 +72,9 @@ CREATE TRIGGER booking_assignment_worker_availability_sync
 AFTER INSERT OR UPDATE ON public.booking_assignments
 FOR EACH ROW EXECUTE FUNCTION public.sync_worker_availability_from_assignment();
 
+-- NULL assigned_by identifies a system-generated assignment (customer booking).
+ALTER TABLE public.booking_assignments ALTER COLUMN assigned_by DROP NOT NULL;
+
 -- Automatic assignment: same area first; if none, use another area.
 CREATE OR REPLACE FUNCTION public.auto_assign_customer_booking(p_booking_id uuid)
 RETURNS boolean
