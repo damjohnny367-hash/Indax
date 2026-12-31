@@ -82,7 +82,9 @@ REVOKE ALL ON FUNCTION public.create_customer_booking(text,text,text,text,text,t
 REVOKE ALL ON FUNCTION public.create_customer_booking(text,text,text,text,text,text,text,text,text,date,time) FROM PUBLIC;
 GRANT EXECUTE ON FUNCTION public.create_customer_booking(text,text,text,text,text,text,text,text,text,date,time) TO anon, authenticated;
 
-CREATE OR REPLACE FUNCTION public.get_worker_assigned_bookings()
+DROP FUNCTION IF EXISTS public.get_worker_assigned_bookings();
+
+CREATE FUNCTION public.get_worker_assigned_bookings()
 RETURNS TABLE (
   id uuid,
   created_at timestamptz,
