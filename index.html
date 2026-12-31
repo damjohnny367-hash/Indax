@@ -17,9 +17,13 @@
 <label>आपका नाम *</label><input name="customer_name" required maxlength="100">
 <label>मोबाइल नंबर *</label><input name="phone" required inputmode="tel" pattern="[0-9+ -]{10,15}">
 <label>कौन-सी सेवा चाहिए? *</label><select name="service" required><option value="">सेवा चुनें</option><option>इलेक्ट्रिशियन</option><option>प्लंबर</option><option>बढ़ई</option><option>पेंटर</option><option>मोबाइल रिपेयर</option><option>AC / कूलर रिपेयर</option><option>मिस्त्री / निर्माण</option><option>सफाई</option><option>अन्य</option></select>
-<label>इलाका / पता *</label><input name="area" required maxlength="200">
-<label>काम कब चाहिए?</label><input name="preferred_time" maxlength="100" placeholder="जैसे आज शाम">
-<label>काम का विवरण</label><textarea name="details" maxlength="1000" placeholder="काम की जानकारी लिखें"></textarea>
+<label>शहर / इलाका *</label><input name="area" required maxlength="200">
+<label>पूरा पता (मकान/दुकान नंबर, गली, मोहल्ला) *</label><textarea name="full_address" required maxlength="500" placeholder="पूरा पता लिखें"></textarea>
+<label>Landmark / नजदीकी पहचान *</label><input name="landmark" required maxlength="150">
+<label>PIN Code *</label><input name="pincode" required inputmode="numeric" pattern="[0-9]{6}" minlength="6" maxlength="6" placeholder="6 अंकों का PIN Code">
+<label>बुकिंग की तारीख *</label><input name="booking_date" type="date" required>
+<label>बुकिंग का समय *</label><input name="booking_time" type="time" required>
+<label>काम का विवरण *</label><textarea name="details" required maxlength="1000" placeholder="काम की पूरी जानकारी लिखें"></textarea>
 <button type="submit">काम की रिक्वेस्ट भेजें</button><div class="status" id="bookingStatus" role="status"></div>
 </form></section>
 <section class="card"><h2>मैं कारीगर / सर्विस प्रोवाइडर हूँ</h2><form id="worker">
@@ -58,8 +62,13 @@ async function submitForm(form,table,statusId,makePayload){
     p_phone:payload.phone,
     p_service:payload.service,
     p_area:payload.area,
-    p_preferred_time:payload.preferred_time||null,
-    p_details:payload.details||null
+    p_preferred_time:payload.booking_date+" "+payload.booking_time,
+    p_details:payload.details,
+    p_full_address:payload.full_address,
+    p_landmark:payload.landmark,
+    p_pincode:payload.pincode,
+    p_booking_date:payload.booking_date,
+    p_booking_time:payload.booking_time
    });
    if(error)throw error;
    if(!bookingCode)throw new Error("Booking Reference Number नहीं मिला।");
@@ -73,7 +82,16 @@ async function submitForm(form,table,statusId,makePayload){
  }catch(e){status.textContent="जमा नहीं हो पाया: "+(e.message||"कृपया बाद में प्रयास करें");}
  finally{btn.disabled=false;}
 }
-document.getElementById("booking").addEventListener("submit",e=>{e.preventDefault();submitForm(e.target,"bookings","bookingStatus",v=>v)});
+const bookingDateInput=document.querySelector('#booking [name="booking_date"]');
+bookingDateInput.min=new Date(Date.now()-new Date().getTimezoneOffset()*60000).toISOString().slice(0,10);
+document.getElementById("booking").addEventListener("submit",e=>{
+ e.preventDefault();
+ const v=values(e.target),digits=(v.phone||"").replace(/\\D/g,"");
+ if(digits.length!==10){document.getElementById("bookingStatus").textContent="कृपया 10 अंकों का मोबाइल नंबर डालें।";return;}
+ if(!/^[0-9]{6}$/.test(v.pincode||"")){document.getElementById("bookingStatus").textContent="कृपया 6 अंकों का PIN Code डालें।";return;}
+ if(v.booking_date<bookingDateInput.min){document.getElementById("bookingStatus").textContent="पुरानी तारीख की बुकिंग नहीं हो सकती।";return;}
+ submitForm(e.target,"bookings","bookingStatus",x=>x);
+});
 document.getElementById("worker").addEventListener("submit",e=>{e.preventDefault();submitForm(e.target,"workers","workerStatus",v=>({...v,experience:v.experience||null,rate:String(v.rate),skills:[v.skill]}))});
 document.getElementById("tracking").addEventListener("submit",async e=>{
  e.preventDefault();
