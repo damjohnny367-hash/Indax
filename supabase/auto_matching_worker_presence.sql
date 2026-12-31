@@ -69,7 +69,7 @@ END;
 $$;
 DROP TRIGGER IF EXISTS booking_assignment_worker_availability_sync ON public.booking_assignments;
 CREATE TRIGGER booking_assignment_worker_availability_sync
-AFTER INSERT OR UPDATE OF assignment_status ON public.booking_assignments
+AFTER INSERT OR UPDATE ON public.booking_assignments
 FOR EACH ROW EXECUTE FUNCTION public.sync_worker_availability_from_assignment();
 
 -- Automatic assignment: same area first; if none, use another area.
@@ -100,6 +100,27 @@ BEGIN
       OR EXISTS (SELECT 1 FROM unnest(COALESCE(w.skills, ARRAY[]::text[])) s
                  WHERE lower(s) LIKE '%' || lower(COALESCE(v_booking.service,'')) || '%'
                     OR lower(COALESCE(v_booking.service,'')) LIKE '%' || lower(s) || '%')
+      OR (
+        CASE
+          WHEN lower(v_booking.service) LIKE '%electric%' OR v_booking.service LIKE '%इलेक्ट्र%' THEN
+            lower(w.skill) LIKE '%electric%' OR lower(w.skill) LIKE '%wire%'
+          WHEN lower(v_booking.service) LIKE '%plumb%' OR v_booking.service LIKE '%प्लंबर%' THEN
+            lower(w.skill) LIKE '%plumb%'
+          WHEN lower(v_booking.service) LIKE '%carpent%' OR v_booking.service LIKE '%बढ़ई%' THEN
+            lower(w.skill) LIKE '%carpent%' OR w.skill LIKE '%बढ़ई%'
+          WHEN lower(v_booking.service) LIKE '%paint%' OR v_booking.service LIKE '%पेंटर%' THEN
+            lower(w.skill) LIKE '%paint%'
+          WHEN lower(v_booking.service) LIKE '%ac%' OR lower(v_booking.service) LIKE '%cooler%' OR v_booking.service LIKE '%AC%' THEN
+            lower(w.skill) LIKE '%ac%' OR lower(w.skill) LIKE '%cooler%'
+          WHEN lower(v_booking.service) LIKE '%mobile%' OR v_booking.service LIKE '%मोबाइल%' THEN
+            lower(w.skill) LIKE '%mobile%' OR lower(w.skill) LIKE '%मोबाइल%'
+          WHEN lower(v_booking.service) LIKE '%clean%' OR v_booking.service LIKE '%सफाई%' THEN
+            lower(w.skill) LIKE '%clean%' OR w.skill LIKE '%सफाई%'
+          WHEN lower(v_booking.service) LIKE '%mason%' OR lower(v_booking.service) LIKE '%construction%' OR v_booking.service LIKE '%मिस्त्री%' THEN
+            lower(w.skill) LIKE '%mason%' OR lower(w.skill) LIKE '%construct%' OR w.skill LIKE '%मिस्त्री%'
+          ELSE false
+        END
+      )
     )
   ORDER BY
     CASE WHEN lower(trim(COALESCE(w.service_area,''))) = lower(trim(COALESCE(v_booking.area,''))) THEN 0 ELSE 1 END,
