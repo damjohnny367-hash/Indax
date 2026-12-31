@@ -1,36 +1,37 @@
-# Kaam Saathi — Security Audit (2026-12-22)
+# Kaam Saathi — Security Audit (updated 2026-12-28)
 
 ## Scope
-Static review of the repository's frontend files only. The Supabase database, Auth users, grants, and Row Level Security (RLS) policies were not queried or changed during this review.
+Static review of the development branch plus the Supabase diagnostic results supplied during this project. The live Supabase database was not queried directly by this audit. Database state is confirmed only to the extent of the SQL results shared by the project owner.
 
-## Verified frontend behavior
-- `index.html` creates a Supabase client with the project URL and a publishable key. A publishable key is intended for browser use; never put a `service_role` or secret key in frontend code.
-- Customer requests are inserted into `public.bookings`.
-- Worker registrations are inserted into `public.workers`; the browser submits `status: "Pending"` and `availability: "Unavailable"`.
-- `admin.html` authenticates with Supabase Auth `signInWithPassword`, then checks for a matching `public.admin_users.user_id` row.
-- The admin page reads bookings/workers and updates their status/availability after the browser-side admin check.
-- `admin.html` and `admin/index.html` are identical.
-- Netlify publishes the repository root and rewrites `/admin` to `/admin.html`.
+## Frontend findings
+- Customer and worker forms use the Supabase public/publishable key; no service-role key is present in browser code.
+- Customer booking calls `create_customer_booking`; the database generates and returns a human-readable Booking Reference Number.
+- Customer tracking and notification lookup require both the Booking Reference Number and registered mobile number.
+- Worker login uses Supabase Email + Password Auth with a synthetic email derived from the last 10 digits of the worker's phone number. No SMS OTP provider is required.
+- Worker dashboard loads the worker profile by `auth_user_id`, checks Approved status, and reads assigned work through `get_worker_assigned_bookings`.
+- Admin dashboard checks `admin_users` in the browser, but this is only a UI gate. Database RLS and admin-only RPC checks are the authorization boundary.
+- `/admin` rewrites to `/admin.html`; `admin/index.html` is present as an alternate route copy and must remain synchronized.
 
-## Important security gap — database authorization is unverified
-The browser-side `isAdmin()` check and hidden dashboard are not a security boundary. Anyone can call Supabase APIs directly. Supabase RLS and SQL grants must independently enforce who can insert, read, and update each table.
+## Database findings reported during project testing
+- RLS was reported enabled on all eight application tables: `admin_notifications`, `admin_users`, `booking_assignments`, `booking_notifications`, `booking_status_history`, `bookings`, `customer_reviews`, and `workers`.
+- Reported public table privileges are limited to INSERT on `bookings` and `workers`; RLS policies further constrain those inserts.
+- Reported policies restrict admin reads/updates and allow workers to read their own profile and assigned bookings when Approved.
+- The old UUID-only overloads `get_booking_tracking(uuid)` and `get_customer_booking_notifications(uuid)` were dropped. The current text/text functions require Booking Reference Number and mobile number.
+- The reported RPC permission audit showed the intended client access: customer booking creation and customer tracking/notification lookups are executable by anon/authenticated; admin/worker RPCs are authenticated-only; PUBLIC execute was false for all checked RPCs.
+- These findings are based on results supplied in chat, not an independent live database connection. Re-run read-only diagnostics before release if the database has changed.
 
-The repository currently contains no SQL migration or policy file. Therefore this audit cannot confirm that:
-1. anonymous visitors can insert only valid customer requests and worker applications;
-2. anonymous visitors cannot read bookings or worker personal data;
-3. only authenticated users listed in `admin_users` can read or update bookings/workers;
-4. public worker registration cannot self-assign an approved status or availability;
-5. ordinary authenticated users cannot grant themselves admin access.
+## Current database files — do not confuse legacy and current scripts
+- `supabase/combined_final_setup.sql`: current combined setup reference, already run in the current Supabase project.
+- `supabase/create_customer_booking_rpc.sql`, `supabase/worker_assigned_bookings_rpc.sql`, `supabase/admin_booking_terminal_status_guard.sql`, `supabase/admin_reject_assignment_cleanup.sql`, and other focused migration files: use only when the relevant change is specifically needed and after checking current database state.
+- `supabase/security_diagnostics.sql`: read-only diagnostics.
+- `supabase/final_database_setup.sql`: OBSOLETE — DO NOT RUN. It contains legacy UUID-only tracking functions and older worker status handling and does not represent the current database/frontend contract.
+- `supabase/worker_booking_status.sql` and `supabase/worker_login_security.sql`: deprecated; do not run.
 
-## Required database checks before public launch
-In Supabase SQL Editor, inspect the actual columns, table grants, RLS status, and existing policies for `public.bookings`, `public.workers`, and `public.admin_users`. Do not apply guessed policies until the actual schema and current policies are checked.
+## Remaining release gates
+1. Complete an end-to-end Admin assignment test on the final deployed code.
+2. Complete worker login, assigned booking visibility, booking-specific rate, In Progress and Completed tests.
+3. Verify completion changes the assignment row to Completed and worker availability returns to Available.
+4. Confirm customer tracking still works after assignment and status updates.
+5. Confirm no platform fee/commission has been introduced.
+6. Keep the current single-final-deployment plan. Do not deploy intermediate changes.
 
-Expected access model:
-- `bookings`: public insert only; no public select/update/delete; admin-only select/update.
-- `workers`: public insert only; no public select/update/delete; admin-only select/update.
-- `admin_users`: authenticated user may read only their own membership row; only a trusted project owner/admin provisions admin membership. No public insert/update/delete.
-- Restrict insertable columns so public worker applications cannot set `status` or `availability`; let database defaults set Pending/Unavailable.
-- Enforce admin checks inside RLS policies, not only in JavaScript.
-
-## Current result
-**Frontend review completed. Database security is NOT verified and the app should not be treated as production-secure until the checks above pass.** No database policy, credential, or user record was changed by this audit.

@@ -17,22 +17,33 @@
 <label>आपका नाम *</label><input name="customer_name" required maxlength="100">
 <label>मोबाइल नंबर *</label><input name="phone" required inputmode="tel" pattern="[0-9+ -]{10,15}">
 <label>कौन-सी सेवा चाहिए? *</label><select name="service" required><option value="">सेवा चुनें</option><option>इलेक्ट्रिशियन</option><option>प्लंबर</option><option>बढ़ई</option><option>पेंटर</option><option>मोबाइल रिपेयर</option><option>AC / कूलर रिपेयर</option><option>मिस्त्री / निर्माण</option><option>सफाई</option><option>अन्य</option></select>
-<label>इलाका / पता *</label><input name="area" required>
-<label>काम कब चाहिए?</label><input name="preferred_time" placeholder="जैसे आज शाम">
-<label>काम का विवरण</label><textarea name="details" placeholder="काम की जानकारी लिखें"></textarea>
+<label>शहर / इलाका *</label><input name="area" required maxlength="200">
+<label>पूरा पता (मकान/दुकान नंबर, गली, मोहल्ला) *</label><textarea name="full_address" required maxlength="500" placeholder="पूरा पता लिखें"></textarea>
+<label>Landmark / नजदीकी पहचान *</label><input name="landmark" required maxlength="150">
+<label>PIN Code *</label><input name="pincode" required inputmode="numeric" pattern="[0-9]{6}" minlength="6" maxlength="6" placeholder="6 अंकों का PIN Code">
+<label>बुकिंग की तारीख *</label><input name="booking_date" type="date" required>
+<label>बुकिंग का समय *</label><input name="booking_time" type="time" required>
+<label>काम का विवरण *</label><textarea name="details" required maxlength="1000" placeholder="काम की पूरी जानकारी लिखें"></textarea>
 <button type="submit">काम की रिक्वेस्ट भेजें</button><div class="status" id="bookingStatus" role="status"></div>
 </form></section>
 <section class="card"><h2>मैं कारीगर / सर्विस प्रोवाइडर हूँ</h2><form id="worker">
 <label>पूरा नाम *</label><input name="name" required maxlength="100">
 <label>मोबाइल नंबर *</label><input name="phone" required inputmode="tel" pattern="[0-9+ -]{10,15}">
-<label>आपका काम / हुनर *</label><input name="skill" required placeholder="जैसे इलेक्ट्रिशियन">
-<label>अनुभव</label><input name="experience" placeholder="जैसे 3 साल">
-<label>काम का क्षेत्र *</label><input name="service_area" required placeholder="कटनी / आसपास">
+<label>आपका काम / हुनर *</label><input name="skill" required maxlength="100" placeholder="जैसे इलेक्ट्रिशियन">
+<label>अनुभव</label><input name="experience" maxlength="100" placeholder="जैसे 3 साल">
+<label>काम का क्षेत्र *</label><input name="service_area" required maxlength="200" placeholder="कटनी / आसपास">
 <label>आपकी फीस (₹) *</label><input name="rate" type="number" min="0" required>
 <button type="submit">कारीगर के रूप में रजिस्टर करें</button><div class="status" id="workerStatus" role="status"></div>
 <p class="muted">रजिस्ट्रेशन के बाद Admin द्वारा जाँच की जाएगी।</p>
 </form></section>
 </div>
+<div class="grid" style="margin-top:18px">
+<section class="card"><h2>मेरी बुकिंग का स्टेटस देखें</h2><form id="tracking">
+<label>Booking Reference Number *</label><input name="booking_code" required maxlength="30" placeholder="जैसे KS-261225-A1B2C3">
+<label>बुकिंग वाला मोबाइल नंबर *</label><input name="phone" required inputmode="tel" maxlength="15" pattern="[0-9+ -]{10,15}" placeholder="बुकिंग में दिया गया मोबाइल नंबर">
+<button type="submit">बुकिंग स्टेटस देखें</button><div class="status" id="trackingStatus" role="status"></div>
+</form><p class="muted">अपना Reference Number और वही मोबाइल नंबर डालें जो बुकिंग करते समय दिया था।</p></section></div>
+<section class="card" style="margin-top:18px"><h2>कारीगर लॉगिन</h2><p class="muted">रजिस्टर्ड कारीगर अपनी प्रोफाइल और Assign हुए काम देखने के लिए लॉगिन करें।</p><a href="worker.html" style="display:block;text-align:center;background:#0d6380;color:white;text-decoration:none;padding:13px 18px;border-radius:9px;font-weight:700">Worker Login खोलें</a></section>
 </main><footer>Kaam Saathi · स्थानीय काम, स्थानीय कारीगर</footer>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script>
@@ -45,12 +56,68 @@ async function submitForm(form,table,statusId,makePayload){
  btn.disabled=true;status.textContent="भेजा जा रहा है…";
  try{
   const payload=makePayload(values(form));
-  const {error}=await db.from(table).insert(payload);
-  if(error)throw error;
-  status.textContent="सफलतापूर्वक जमा हो गया। धन्यवाद!";form.reset();
+  if(table==="bookings"){
+   const {data:bookingCode,error}=await db.rpc("create_customer_booking",{
+    p_customer_name:payload.customer_name,
+    p_phone:payload.phone,
+    p_service:payload.service,
+    p_area:payload.area,
+    p_preferred_time:payload.booking_date+" "+payload.booking_time,
+    p_details:payload.details,
+    p_full_address:payload.full_address,
+    p_landmark:payload.landmark,
+    p_pincode:payload.pincode,
+    p_booking_date:payload.booking_date,
+    p_booking_time:payload.booking_time
+   });
+   if(error)throw error;
+   if(!bookingCode)throw new Error("Booking Reference Number नहीं मिला।");
+   status.textContent="बुकिंग सफलतापूर्वक जमा हो गई! आपका Booking Reference Number: "+bookingCode+"। इसे लिखकर रखें। इसी नंबर और अपने मोबाइल नंबर से बुकिंग Track करें।";
+  }else{
+   const {error}=await db.from(table).insert(payload);
+   if(error)throw error;
+   status.textContent="सफलतापूर्वक जमा हो गया। धन्यवाद!";
+  }
+  form.reset();
  }catch(e){status.textContent="जमा नहीं हो पाया: "+(e.message||"कृपया बाद में प्रयास करें");}
  finally{btn.disabled=false;}
 }
-document.getElementById("booking").addEventListener("submit",e=>{e.preventDefault();submitForm(e.target,"bookings","bookingStatus",v=>v)});
-document.getElementById("worker").addEventListener("submit",e=>{e.preventDefault();submitForm(e.target,"workers","workerStatus",v=>({...v,experience:v.experience||null,rate:Number(v.rate),skills:[v.skill]}))});
+const bookingDateInput=document.querySelector('#booking [name="booking_date"]');
+bookingDateInput.min=new Date(Date.now()-new Date().getTimezoneOffset()*60000).toISOString().slice(0,10);
+document.getElementById("booking").addEventListener("submit",e=>{
+ e.preventDefault();
+ const v=values(e.target),digits=(v.phone||"").replace(/\\D/g,"");
+ if(digits.length!==10){document.getElementById("bookingStatus").textContent="कृपया 10 अंकों का मोबाइल नंबर डालें।";return;}
+ if(!/^[0-9]{6}$/.test(v.pincode||"")){document.getElementById("bookingStatus").textContent="कृपया 6 अंकों का PIN Code डालें।";return;}
+ if(v.booking_date<bookingDateInput.min){document.getElementById("bookingStatus").textContent="पुरानी तारीख की बुकिंग नहीं हो सकती।";return;}
+ submitForm(e.target,"bookings","bookingStatus",x=>x);
+});
+document.getElementById("worker").addEventListener("submit",e=>{e.preventDefault();submitForm(e.target,"workers","workerStatus",v=>({...v,experience:v.experience||null,rate:String(v.rate),skills:[v.skill]}))});
+document.getElementById("tracking").addEventListener("submit",async e=>{
+ e.preventDefault();
+ const form=e.target,status=document.getElementById("trackingStatus"),btn=form.querySelector("button");
+ const formValues=values(form);
+ const bookingCode=formValues.booking_code.trim().toUpperCase();
+ const phone=formValues.phone.trim();
+  const phoneDigits=phone.replace(/[^0-9]/g,"");
+  if(!bookingCode || bookingCode.length>30)throw new Error("सही Booking Reference Number डालें।");
+  if(phoneDigits.length<10 || phoneDigits.length>15)throw new Error("सही 10 अंकों वाला मोबाइल नंबर डालें।");
+ btn.disabled=true;status.textContent="बुकिंग खोजी जा रही है…";
+ try{
+  const {data,error}=await db.rpc("get_booking_tracking",{p_booking_code:bookingCode,p_phone:phone});
+  if(error)throw error;
+  const booking=Array.isArray(data)?data[0]:data;
+  if(!booking){status.textContent="इस Booking Reference Number और मोबाइल नंबर से कोई बुकिंग नहीं मिली। दोनों दोबारा जाँचें।";return;}
+  status.textContent="बुकिंग मिल गई!\nस्टेटस: "+(booking.booking_status||"अभी अपडेट नहीं")+
+   "\nसेवा: "+(booking.service||"-")+"\nइलाका: "+(booking.service_area||"-")+
+   "\nसमय: "+(booking.preferred_time||"-")+
+   (booking.assigned_worker_name?"\nकारीगर: "+booking.assigned_worker_name:"\nकारीगर अभी Assign नहीं हुआ")+
+   (booking.assigned_worker_skill?"\nहुनर: "+booking.assigned_worker_skill:"")+
+   (booking.assigned_worker_rate?"\nफीस: ₹"+booking.assigned_worker_rate:"");
+  const {data:updates,error:updatesError}=await db.rpc("get_customer_booking_notifications",{p_booking_code:bookingCode,p_phone:phone});
+  if(updatesError){status.textContent+="\n\nबुकिंग मिल गई है, लेकिन अपडेट अभी लोड नहीं हो पाए। थोड़ी देर बाद फिर देखें।";}
+  else{status.textContent+="\n\nबुकिंग अपडेट:\n"+((updates||[]).map(n=>"• "+n.notification_message).join("\n")||"अभी कोई अपडेट नहीं।");}
+ }catch(err){status.textContent="स्टेटस नहीं मिल पाया: "+(err.message||"कृपया बाद में प्रयास करें");}
+ finally{btn.disabled=false;}
+});
 </script></body></html>
