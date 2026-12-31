@@ -64,7 +64,7 @@ BEGIN
       WHERE id = v_worker_id;
     END IF;
   END IF;
-  RETURN COALESCE(NEW, OLD);
+  RETURN NEW;
 END;
 $$;
 DROP TRIGGER IF EXISTS booking_assignment_worker_availability_sync ON public.booking_assignments;
@@ -104,8 +104,8 @@ BEGIN
   ORDER BY
     CASE WHEN lower(trim(COALESCE(w.service_area,''))) = lower(trim(COALESCE(v_booking.area,''))) THEN 0 ELSE 1 END,
     w.created_at
-  FOR UPDATE SKIP LOCKED
-  LIMIT 1;
+  LIMIT 1
+  FOR UPDATE SKIP LOCKED;
 
   IF NOT FOUND THEN RETURN false; END IF;
 
