@@ -25,6 +25,15 @@
 <section class="card" id="dashboard" hidden>
 <b id="workerName"></b> <button class="secondary" id="logout">Logout</button>
 <p id="workerInfo" class="muted"></p>
+<div style="padding:14px;background:#eff6ff;border-radius:12px;margin:12px 0">
+  <b>मेरी उपलब्धता</b> · <span id="availabilityLabel">लोड हो रही है…</span>
+  <button id="toggleOnline" type="button">Online / Offline बदलें</button>
+  <p class="muted">काम Assign होने पर आप Busy होंगे। काम पूरा होने पर आपकी चुनी हुई Online/Offline preference वापस लागू होगी।</p>
+  <label for="photoUrl">Profile Photo का HTTPS URL</label><br>
+  <input id="photoUrl" type="url" placeholder="https://... फोटो लिंक" style="max-width:100%;width:100%">
+  <button id="savePhoto" type="button">फोटो लिंक सेव करें</button>
+  <div id="profileStatus" class="status"></div>
+</div>
 <h2>मुझे सौंपे गए काम</h2>
 <div class="row"><table><thead><tr><th>ग्राहक</th><th>सेवा / विवरण</th><th>इलाका</th><th>समय</th><th>स्थिति</th><th>तय फीस</th><th>कार्रवाई</th></tr></thead><tbody id="jobs"></tbody></table></div>
 <h3>बुकिंग अपडेट / Notifications</h3><ul id="notificationList"><li>अभी कोई नया अपडेट नहीं।</li></ul><div id="dashStatus" class="status"></div>
@@ -35,24 +44,27 @@
 const db=window.supabase.createClient("https://runglrocnnyonvipeiji.supabase.co","sb_publishable_K-z6iKauBtqaOjkUzqhwow_PIdYvUr4");
 const $=id=>document.getElementById(id);
 const safe=v=>String(v??"—").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
-let loginPhone="";
+let loginPhone="";let currentWorker=null;
 async function loadDashboard(){
  $("dashStatus").textContent="आपका प्रोफाइल और काम लोड हो रहा है…";
  const {data:{user},error:userError}=await db.auth.getUser();
  if(userError)throw userError;
  if(!user)throw new Error("लॉगिन नहीं मिला। दोबारा लॉगिन करें।");
- const {data:workers,error:workerError}=await db.from("workers").select("id,name,phone,skill,service_area,rate,status,availability").eq("auth_user_id",user.id);
+ const {data:workers,error:workerError}=await db.from("workers").select("id,name,phone,skill,experience,service_area,rate,status,availability,online_preference,photo_url").eq("auth_user_id",user.id);
  if(workerError)throw workerError;
  if(!workers||workers.length===0)throw new Error("इस मोबाइल नंबर से कारीगर रजिस्ट्रेशन नहीं मिला। उसी नंबर से लॉगिन करें जिससे रजिस्ट्रेशन किया था।");
  if(workers.length>1)throw new Error("इस मोबाइल नंबर पर एक से अधिक कारीगर प्रोफाइल हैं। Admin से संपर्क करें।");
- const worker=workers[0];
+ const worker=workers[0];currentWorker=worker;
  if(worker.status!=="Approved")throw new Error("आपका कारीगर अकाउंट अभी Admin द्वारा Approve नहीं हुआ है।");
  const {data:jobs,error:jobsError}=await db.rpc("get_worker_assigned_bookings");
  if(jobsError)throw jobsError;
  const {data:notifications,error:notificationsError}=await db.rpc("get_worker_booking_notifications");
  if(notificationsError)throw notificationsError;
  $("workerName").textContent="नमस्ते, "+worker.name;
- $("workerInfo").textContent="हुनर: "+(worker.skill||"—")+" · क्षेत्र: "+(worker.service_area||"—")+" · सामान्य फीस: ₹"+(worker.rate??"—")+" · उपलब्धता: "+(worker.availability||"—");
+ $("workerInfo").textContent="हुनर: "+(worker.skill||"—")+" · अनुभव: "+(worker.experience||"—")+" · क्षेत्र: "+(worker.service_area||"—")+" · सामान्य फीस: ₹"+(worker.rate??"—");
+ $("availabilityLabel").textContent=worker.availability==="Available"?"Online — ग्राहक आपको देख सकते हैं":"Offline / Busy — नई Booking नहीं मिलेगी";
+ $("toggleOnline").textContent=worker.online_preference?"Offline करें":"Online करें";
+ $("photoUrl").value=worker.photo_url||"";
  $("jobs").innerHTML=(jobs||[]).map(j=>{let actions="—";if(j.status==="Assigned"||j.status==="Accepted"){actions="<button onclick=\"updateJobStatus('"+safe(j.id)+"','In Progress')\">काम शुरू</button><button onclick=\"updateJobStatus('"+safe(j.id)+"','Completed')\">काम पूरा</button>";}else if(j.status==="In Progress"){actions="<button onclick=\"updateJobStatus('"+safe(j.id)+"','Completed')\">काम पूरा</button>";}else if(j.status==="Completed"){actions="काम पूरा";}return "<tr><td>"+safe(j.customer_name)+"<br>मोबाइल: "+safe(j.phone)+"</td><td>"+safe(j.service)+"<br>"+safe(j.details)+"</td><td>"+safe(j.area)+"<br>"+safe(j.full_address)+"<br>Landmark: "+safe(j.landmark)+"<br>PIN: "+safe(j.pincode)+"</td><td>"+safe(j.booking_date||j.preferred_time)+" · "+safe(j.booking_time||"")+"</td><td>"+safe(j.status||"Pending")+"</td><td>₹"+safe(j.assigned_rate??worker.rate??"—")+"</td><td>"+actions+"</td></tr>"}).join("")||"<tr><td colspan='7'>अभी आपको कोई काम Assign नहीं हुआ है।</td></tr>";
  $("notificationList").innerHTML=(notifications||[]).map(n=>"<li>"+safe(n.notification_message)+" — "+safe(n.service)+" ("+safe(n.service_area)+")</li>").join("")||"<li>अभी कोई नया अपडेट नहीं।</li>";
  $("loginCard").hidden=true;$("dashboard").hidden=false;
@@ -67,6 +79,20 @@ $("phoneForm").addEventListener("submit",async e=>{
  finally{btn.disabled=false;}
 });
 window.updateJobStatus=async(bookingId,newStatus)=>{if(!confirm("क्या आप इस काम की स्थिति "+newStatus+" करना चाहते हैं?"))return;$("dashStatus").textContent="काम अपडेट हो रहा है…";const {data,error}=await db.rpc("worker_update_booking_status",{p_booking_id:bookingId,p_new_status:newStatus});if(error){$("dashStatus").textContent="अपडेट नहीं हुआ: "+error.message;return;}if(data!==true){$("dashStatus").textContent="यह काम अपडेट नहीं हुआ। हो सकता है यह अब आपको Assign न हो या इसकी स्थिति बदल चुकी हो।";return;}try{await loadDashboard()}catch(e){$("dashStatus").textContent=e.message}};
+$("toggleOnline").onclick=async()=>{
+ if(!currentWorker)return;
+ const next=!currentWorker.online_preference;
+ const btn=$("toggleOnline");btn.disabled=true;$("profileStatus").textContent="उपलब्धता अपडेट हो रही है…";
+ try{const {data,error}=await db.rpc("worker_set_online",{p_online:next});if(error)throw error;if(data!==true)throw new Error("अपडेट की पुष्टि नहीं मिली।");await loadDashboard();}
+ catch(e){$("profileStatus").textContent="अपडेट नहीं हुआ: "+e.message;}
+ finally{btn.disabled=false;}
+};
+$("savePhoto").onclick=async()=>{
+ const url=$("photoUrl").value.trim();const btn=$("savePhoto");btn.disabled=true;$("profileStatus").textContent="फोटो लिंक सेव हो रहा है…";
+ try{const {data,error}=await db.rpc("worker_update_photo_url",{p_photo_url:url||null});if(error)throw error;if(data!==true)throw new Error("अपडेट की पुष्टि नहीं मिली।");$("profileStatus").textContent="Profile photo link सेव हो गया।";currentWorker.photo_url=url;}
+ catch(e){$("profileStatus").textContent="फोटो लिंक सेव नहीं हुआ: "+e.message;}
+ finally{btn.disabled=false;}
+};
 $("logout").onclick=async()=>{await db.auth.signOut();location.reload()};
 (async()=>{const {data:{session}}=await db.auth.getSession();if(session){try{await loadDashboard()}catch(e){$("loginStatus").textContent=e.message;$("loginCard").hidden=false;$("dashboard").hidden=true}}})();
 </script></body></html>
