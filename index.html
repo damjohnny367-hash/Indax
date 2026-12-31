@@ -37,6 +37,7 @@
 <p class="muted">रजिस्ट्रेशन के बाद Admin द्वारा जाँच की जाएगी।</p>
 </form></section>
 </div>
+<section class="card" style="margin-top:18px"><h2>अभी उपलब्ध कारीगर</h2><p class="muted">केवल Approved और Online कारीगर दिखेंगे। मोबाइल नंबर Booking Assign होने के बाद ही मिलेगा।</p><div id="publicWorkers" class="grid"><p class="muted">उपलब्ध कारीगर लोड हो रहे हैं…</p></div></section>
 <div class="grid" style="margin-top:18px">
 <section class="card"><h2>मेरी बुकिंग का स्टेटस देखें</h2><form id="tracking">
 <label>Booking Reference Number *</label><input name="booking_code" required maxlength="30" placeholder="जैसे KS-261225-A1B2C3">
@@ -51,6 +52,17 @@ const SUPABASE_URL="https://runglrocnnyonvipeiji.supabase.co";
 const SUPABASE_KEY="sb_publishable_K-z6iKauBtqaOjkUzqhwow_PIdYvUr4";
 const db=window.supabase.createClient(SUPABASE_URL,SUPABASE_KEY);
 function values(form){return Object.fromEntries(new FormData(form).entries())}
+const safeHtml=v=>String(v??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+async function loadPublicWorkers(){
+ const box=document.getElementById("publicWorkers");
+ try{
+  const {data,error}=await db.rpc("get_public_available_workers");if(error)throw error;
+  if(!data||!data.length){box.innerHTML="<p class='muted'>अभी कोई कारीगर Online नहीं है। आप Booking Request भेज सकते हैं।</p>";return;}
+  box.innerHTML=data.map(w=>"<article class='card' style='padding:14px;box-shadow:none;border:1px solid #e1eaf8'>"+
+   (w.photo_url?"<img src='"+safeHtml(w.photo_url)+"' alt='कारीगर की फोटो' style='width:76px;height:76px;border-radius:50%;object-fit:cover' referrerpolicy='no-referrer'>":"")+
+   "<h3>"+safeHtml(w.worker_name)+"</h3><p>"+safeHtml(w.skill)+" · "+safeHtml(w.experience||"अनुभव उपलब्ध नहीं")+"</p><p>क्षेत्र: "+safeHtml(w.service_area)+"</p><p>फीस: ₹"+safeHtml(w.rate)+"</p><b style='color:#15803d'>● Online</b></article>").join("");
+ }catch(e){box.innerHTML="<p class='muted'>कारीगरों की सूची अभी उपलब्ध नहीं है। Booking Request भेज सकते हैं।</p>";}
+}
 async function submitForm(form,table,statusId,makePayload){
  const status=document.getElementById(statusId),btn=form.querySelector("button");
  btn.disabled=true;status.textContent="भेजा जा रहा है…";
@@ -93,6 +105,7 @@ document.getElementById("booking").addEventListener("submit",e=>{
  submitForm(e.target,"bookings","bookingStatus",x=>x);
 });
 document.getElementById("worker").addEventListener("submit",e=>{e.preventDefault();submitForm(e.target,"workers","workerStatus",v=>({...v,experience:v.experience||null,rate:String(v.rate),skills:[v.skill]}))});
+loadPublicWorkers();
 document.getElementById("tracking").addEventListener("submit",async e=>{
  e.preventDefault();
  const form=e.target,status=document.getElementById("trackingStatus"),btn=form.querySelector("button");
@@ -113,7 +126,7 @@ document.getElementById("tracking").addEventListener("submit",async e=>{
    "\nसमय: "+(booking.preferred_time||"-")+
    (booking.assigned_worker_name?"\nकारीगर: "+booking.assigned_worker_name:"\nकारीगर अभी Assign नहीं हुआ")+
    (booking.assigned_worker_skill?"\nहुनर: "+booking.assigned_worker_skill:"")+
-   (booking.assigned_worker_rate?"\nफीस: ₹"+booking.assigned_worker_rate:"");
+   (booking.assigned_worker_rate?"\nफीस: ₹"+booking.assigned_worker_rate:"")+(booking.assigned_worker_experience?"\\nअनुभव: "+booking.assigned_worker_experience:"")+(booking.assigned_worker_phone?"\\nकारीगर मोबाइल: "+booking.assigned_worker_phone:"")+(booking.assigned_worker_photo_url?"\\nप्रोफाइल फोटो: "+booking.assigned_worker_photo_url:"");
   const {data:updates,error:updatesError}=await db.rpc("get_customer_booking_notifications",{p_booking_code:bookingCode,p_phone:phone});
   if(updatesError){status.textContent+="\n\nबुकिंग मिल गई है, लेकिन अपडेट अभी लोड नहीं हो पाए। थोड़ी देर बाद फिर देखें।";}
   else{status.textContent+="\n\nबुकिंग अपडेट:\n"+((updates||[]).map(n=>"• "+n.notification_message).join("\n")||"अभी कोई अपडेट नहीं।");}
